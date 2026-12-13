@@ -1,47 +1,38 @@
-# TTD TTDI post colour system
+# TTD TTDI post colour system (v2, 13 Dec 2026)
 
-Updated 7 Dec 2026. This page takes priority over every other branding note,
-including the colour and content-system sections of `TTDI-brand-kit.html`.
+This page replaces BRAND-COLOURS.md of 7 Dec 2026 and takes priority over every other colour note, including the Colour and Content system sections of `TTDI-brand-kit.html`. It follows sheet rule R-L33 (the sheet controls if anything differs).
 
 ## Pillar colours
-
-| Pillar | Colour | Hex |
+| Pillar / slide | Colour | Hex |
 |---|---|---|
-| Events | Racing Green | `#1E3A2F` |
-| Places | Ivory | `#F3EEE3` |
-| Stories | Oxblood | `#6E2B26` |
+| Events calendars | Ivory | `#F3EEE3` |
+| Places cover | Warm brown | `#DCC9AC` |
+| Places inside slides | Ivory | `#F3EEE3` |
+| Places closing (puzzle DM card) | Racing green | `#1E3A2F` |
+| Stories covers | Oxblood | `#6E2B26` |
 
 ## Supporting colours
+| Colour | Hex | Use |
+|---|---|---|
+| Racing green | `#1E3A2F` | Serif headlines, closings, other Events treatments |
+| Oxblood | `#6E2B26` | Supporting copy, hooks, labels |
+| Saddle tan | `#B89466` | Accents, rules, big numbers. **Never a full cover** |
+| Paper | `#FBF8F1` | Photo frames, callout bubbles |
+| Gold | `#e2c9a6` | Highlights on dark slides. Pending Sam's decision (OI-012) |
 
-| Colour | Hex |
-|---|---|
-| Saddle Tan | `#B89466` |
-| Paper | `#FBF8F1` |
-
-## How each pillar uses its colour
-
-- **Places** covers follow the lighter editorial aesthetic of the final Restoran
-  Puteri and Pasar Besar posts: ivory backgrounds, racing-green serif headlines,
-  oxblood supporting copy and saddle-tan accents.
-- **Events** generally use racing green as their identifying colour.
-  Information-heavy events calendars may use ivory for readability.
-- **Stories** predominantly use oxblood covers, following the PETRONAS and
-  Story Behind the Name posts.
-- These colours establish the identity of each content pillar. Internal carousel
-  slides can use any of the approved brand colours where appropriate to the
-  storytelling.
+## Why
+- Events calendars stay light because they carry other organisers' posters, which read better on ivory.
+- The warm brown Places cover tells Places apart from Events in the feed (Coffee Stain, PO-0009, 13 Dec 2026).
+- **Do not revert to ivory Places covers**, and don't confuse warm brown with saddle tan.
 
 ## Typography
-
-- Headlines: Libre Caslon Display
-- Body copy and labels: Libre Franklin
-- Logo artwork: Cinzel
+- Headlines: Libre Caslon Display (40px and up; covers 104-120px, slide titles about 76px, sentence case). Venue names are set in regular weight.
+- Body copy and labels: Libre Franklin (kickers 600 caps, wide tracking, 24px; body 34px; credits 20px).
+- Cinzel: inside the logo artwork only.
 
 ## Rules
+- Use the actual brand assets: fonts, the original seal and the puzzle artwork (in the skills' `assets/`).
+- Published posts are creative references, not templates. Repeat the identity, not the composition.
+- Do not revert to outdated codes (`#1D392E`, `#BC996B`, `#762F27`, `#F1ECDF`) or earlier draft designs.
 
-- Always refer to the final published posts as the definitive creative references.
-- Do not revert to outdated colour codes (for example the planning-sheet values
-  `#1D392E`, `#BC996B`, `#762F27`, `#F1ECDF`) or earlier draft designs.
-
-The full brand kit (seal, logo rules, type sizes, photography, voice) is in
-[`TTDI-brand-kit.html`](TTDI-brand-kit.html).
+Full brand kit: `TTDI-brand-kit-v2-2026-12-13.html` (same kit, with a current-colours notice and the warm brown swatch added).
