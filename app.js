@@ -13,7 +13,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 let D = null, saved = new Set(store.get('ttd-saved', [])), here = null, map = null;
-const F = {eType:'soon', eConfirmed:false, pGroup:'all', pSort:'top', q:'', mGroup:'all'};
+const F = {eType:'soon', eConfirmed:false, pGroup:'all', pSort:'top', q:'', mGroup:'all', mq:'', mRadius:0};
 
 /* ---------- dates ---------- */
 const klToday = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kuala_Lumpur'}).format(new Date());
@@ -165,12 +165,34 @@ function placesPage() {
     <div id="plist">${placeList()}</div></div>${footer()}`;
 }
 
+function nearList() {
+  const q = F.mq.trim().toLowerCase(), o = here || D.centre;
+  return D.places.filter(p => p.ll && (F.mGroup === 'all' || p.group === F.mGroup)
+      && (!q || `${p.name} ${p.cat} ${p.desc || ''} ${p.tip || ''} ${p.address || ''}`.toLowerCase().includes(q)))
+    .map(p => ({p, k: km(o, p.ll)})).filter(x => !F.mRadius || x.k <= F.mRadius).sort((x, y) => x.k - y.k);
+}
+const kmTxt = k => k < 0.03 ? 'Here' : k < 1 ? `${Math.round(k * 100) * 10} m` : `${+k.toFixed(1)} km`;
+function nearResults() {
+  const list = nearList();
+  return `<p class="count">${list.length} place${list.length === 1 ? '' : 's'} ${here ? 'near you' : 'from the centre of TTDI'}${F.mRadius ? ` within ${kmTxt(F.mRadius)}` : ''}</p>
+    ${list.length ? list.map(({p, k}) => `<a class="near-row" href="#/p/${p.id}" data-pin="${p.id}">
+        <span class="mono ${p.group}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i,'')[0].toUpperCase())}</span>
+        <span class="near-txt"><b>${esc(p.name)}</b><small>${esc(p.cat)}${p.rating ? ` · ★ ${p.rating.toFixed(1)}` : ''}</small></span>
+        <span class="near-km">${kmTxt(k)}</span></a>`).join('')
+      : `<div class="empty"><h3>Nothing that close</h3><p>Widen the distance or try another search.</p></div>`}`;
+}
 function mapPage() {
-  return `<div class="wrap"><div class="page-head" style="padding-top:18px"><div class="kicker">Map</div></div>
-    <div class="filters" style="margin-top:4px"><div class="chips" role="group" aria-label="Filter map">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-mgroup="${g}" aria-pressed="${F.mGroup === g}">${l}</button>`).join('')}
-      <button class="fchip" data-near>Near me</button></div></div>
-    <div id="map" role="application" aria-label="Map of places in TTDI"></div>
-    <p class="note" style="margin-top:10px">Pins are placed at street level, so they can sit a few doors from the actual shop. Tap Directions on a place for the exact spot.</p></div>`;
+  return `<div class="wrap near"><div class="near-side">
+      <div class="page-head" style="padding-top:18px"><div class="kicker">Near me</div><h1 style="font-size:34px">What's around you</h1></div>
+      <div class="tools" style="margin-top:12px"><form class="search" role="search" data-live>${ico.search}<input id="mq" type="search" aria-label="Search nearby" placeholder="Coffee, nasi lemak, bar, park…" value="${esc(F.mq)}" autocomplete="off"></form></div>
+      <div class="chips" role="group" aria-label="Filter by type" style="margin-top:10px">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-mgroup="${g}" aria-pressed="${F.mGroup === g}">${l}</button>`).join('')}</div>
+      <div class="tools"><button class="btn sm" data-near>${ico.near}${here ? 'Update my location' : 'Use my location'}</button>
+        <select class="select" id="mradius" aria-label="Distance"><option value="0">Any distance</option><option value="0.3">Within 300 m</option><option value="0.5">Within 500 m</option><option value="1">Within 1 km</option><option value="2">Within 2 km</option></select></div>
+      ${here ? '' : `<p class="note" id="nearhint" style="margin-top:10px">Tap "Use my location" and allow access to sort everything by distance from where you are. Your location stays on your device.</p>`}
+      <div id="nlist" class="near-list">${nearResults()}</div>
+    </div>
+    <div class="near-map"><div id="map" role="application" aria-label="Map of places near you"></div>
+      <p class="note" style="margin-top:8px">Pins are placed at street level, so they can sit a few doors from the actual shop. Tap Directions on a place for the exact spot.</p></div></div>`;
 }
 const COLORS = {eat:'#1E3A2F', coffee:'#7A5E38', bars:'#6E2B26', do:'#3F6B57', shop:'#55606B'};
 function loadLeaflet() {
@@ -183,21 +205,32 @@ function loadLeaflet() {
 async function drawMap() {
   const el = $('#map'); if (!el) return;
   try { await loadLeaflet(); } catch { el.innerHTML = '<div class="empty"><h3>Map could not load</h3><p>Check your connection and try again.</p></div>'; return; }
-  if (!$('#map')) return;
-  map = L.map(el, {zoomControl: true, attributionControl: true}).setView(here || D.centre, 15);
+  const cur = $('#map'); if (!cur || map) return;
+  map = L.map(cur, {zoomControl: true, attributionControl: true}).setView(here || D.centre, 15);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  map.rend = L.canvas({padding: .5}).addTo(map);
   map.layer = L.layerGroup().addTo(map);
-  pins();
+  pins(true);
 }
-function pins() {
-  if (!map) return; map.layer.clearLayers();
-  for (const p of D.places) {
-    if (!p.ll || (F.mGroup !== 'all' && p.group !== F.mGroup)) continue;
-    L.circleMarker(p.ll, {radius: 8, color: '#fff', weight: 2, fillColor: COLORS[p.group], fillOpacity: .95}).addTo(map.layer)
-      .bindPopup(`<div class="pop"><b>${esc(p.name)}</b><span>${esc(p.cat)}</span><a href="#/p/${p.id}">View details</a></div>`);
+const markers = new Map();
+function pins(fit) {
+  if (!map) return; map.closePopup(); map.layer.clearLayers(); markers.clear();
+  const list = nearList(), pts = [];
+  for (const {p} of list) {
+    const m = L.circleMarker(p.ll, {renderer: map.rend, radius: 8, color: '#fff', weight: 2, fillColor: COLORS[p.group], fillOpacity: .95}).addTo(map.layer)
+      .bindPopup(`<div class="pop"><b>${esc(p.name)}</b><span>${esc(p.cat)}${here ? ' · ' + kmTxt(km(here, p.ll)) : ''}</span><a href="#/p/${p.id}">View details</a> · <a href="${mapsUrl(p)}" target="_blank" rel="noopener">Directions</a></div>`);
+    markers.set(p.id, m); pts.push(p.ll);
   }
-  if (here) L.circleMarker(here, {radius: 7, color: '#fff', weight: 3, fillColor: '#2F6FED', fillOpacity: 1}).addTo(map.layer).bindPopup('You are here');
+  if (here) {
+    if (F.mRadius) L.circle(here, {renderer: map.rend, interactive: false, radius: F.mRadius * 1000, color: '#2F6FED', weight: 1, fillOpacity: .06}).addTo(map.layer);
+    L.circleMarker(here, {renderer: map.rend, radius: 8, color: '#fff', weight: 3, fillColor: '#2F6FED', fillOpacity: 1}).addTo(map.layer).bindPopup('You are here');
+  }
+  if (fit) {
+    const near = (here ? list.slice(0, 12).map(x => x.p.ll).concat([here]) : pts);
+    if (near.length > 1) map.fitBounds(near, {padding: [36, 36], maxZoom: 17, animate: false}); else if (near.length) map.setView(near[0], 16, {animate: false});
+  }
 }
+function refreshNear(fit) { const n = $('#nlist'); if (n) n.innerHTML = nearResults(); pins(fit); }
 
 function savedPage() {
   const ps = D.places.filter(p => saved.has(p.id)), es = D.events.filter(e => saved.has(e.id) && live(e));
@@ -292,14 +325,14 @@ function render(page) {
   document.title = {home: 'Things To Do – TTDI', events: "What's on · Things To Do – TTDI", places: 'Places · Things To Do – TTDI', map: 'Map · Things To Do – TTDI', saved: 'Saved · Things To Do – TTDI'}[page];
   document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'places') $('#psort').value = F.pSort;
-  if (page === 'map') drawMap();
+  if (page === 'map') { $('#mradius').value = String(F.mRadius); drawMap(); }
 }
 const closeSheet = () => { if (history.length > 1 && base !== location.hash) location.hash = base; else location.hash = '#/'; };
 const refreshHearts = () => document.querySelectorAll('[data-save]').forEach(b => { const on = saved.has(b.dataset.save); b.setAttribute('aria-pressed', on); const s = $('span', b); if (s) s.textContent = on ? 'Saved' : 'Save'; });
 function locate(then) {
   if (!navigator.geolocation) return toast('Location is not available on this device');
   toast('Finding you…');
-  navigator.geolocation.getCurrentPosition(pos => { here = [pos.coords.latitude, pos.coords.longitude]; then(); }, () => toast('Location is off. Showing distance from central TTDI.'), {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
+  navigator.geolocation.getCurrentPosition(pos => { here = [pos.coords.latitude, pos.coords.longitude]; then(); }, () => toast('Location is off. Allow it in your browser to search near you.'), {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000});
 }
 
 /* ---------- events ---------- */
@@ -312,19 +345,32 @@ document.addEventListener('click', ev => {
   else if ('etype' in d) { F.eType = d.etype; render('events'); }
   else if ('econf' in d) { F.eConfirmed = !F.eConfirmed; render('events'); }
   else if ('pgroup' in d) { F.pGroup = d.pgroup; render('places'); }
-  else if ('mgroup' in d) { F.mGroup = d.mgroup; document.querySelectorAll('[data-mgroup]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mgroup === F.mGroup)); pins(); }
-  else if ('near' in d) locate(() => { if (main.dataset.page === 'map') { pins(); map && map.setView(here, 16); } else { F.pSort = 'near'; render('places'); } toast('Sorted by distance from you'); });
+  else if ('mgroup' in d) { F.mGroup = d.mgroup; document.querySelectorAll('[data-mgroup]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mgroup === F.mGroup)); refreshNear(true); }
+  else if ('near' in d) locate(() => { if (main.dataset.page === 'map') gotLocation(); else { F.pSort = 'near'; render('places'); } toast('Sorted by distance from you'); });
   else if ('ics' in d) ics(event(d.ics));
   else if ('share' in d) { const data = {title: d.share, text: `${d.share} · Things To Do – TTDI`, url: location.href};
     navigator.share ? navigator.share(data).catch(() => {}) : navigator.clipboard?.writeText(location.href).then(() => toast('Link copied')); }
 });
 document.addEventListener('submit', ev => { const f = ev.target.closest('form'); if (!f) return; ev.preventDefault();
   if ('search' in f.dataset) { F.q = $('input', f).value; F.pGroup = 'all'; location.hash = '#/places'; } else $('input', f).blur(); });
-document.addEventListener('input', ev => { if (ev.target.id === 'pq') { F.q = ev.target.value; $('#plist').innerHTML = placeList(); } });
-document.addEventListener('change', ev => { if (ev.target.id === 'psort') { F.pSort = ev.target.value; if (F.pSort === 'near' && !here) locate(() => render('places')); $('#plist').innerHTML = placeList(); } });
+document.addEventListener('input', ev => { if (ev.target.id === 'pq') { F.q = ev.target.value; $('#plist').innerHTML = placeList(); }
+  if (ev.target.id === 'mq') { F.mq = ev.target.value; refreshNear(true); } });
+document.addEventListener('change', ev => { if (ev.target.id === 'mradius') { F.mRadius = +ev.target.value; refreshNear(true); }
+  if (ev.target.id === 'psort') { F.pSort = ev.target.value; if (F.pSort === 'near' && !here) locate(() => render('places')); $('#plist').innerHTML = placeList(); } });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
 window.addEventListener('hashchange', route);
 
-fetch('data.json').then(r => r.json()).then(d => { D = d; route(); })
+function gotLocation() {
+  if (main.dataset.page === 'map') { const b = $('[data-near]'); if (b) b.lastChild.textContent = 'Update my location'; $('#nearhint')?.remove(); refreshNear(true); }
+  else if (sheet.hidden && main.dataset.page !== 'map') render(main.dataset.page || 'home');
+}
+function silentLocate() {
+  if (!navigator.geolocation || !navigator.permissions) return;
+  navigator.permissions.query({name: 'geolocation'}).then(st => { if (st.state !== 'granted') return;
+    navigator.geolocation.getCurrentPosition(pos => { here = [pos.coords.latitude, pos.coords.longitude]; gotLocation(); }, () => {}, {maximumAge: 120000, timeout: 8000}); }).catch(() => {});
+}
+// hovering or focusing a result opens its pin
+document.addEventListener('mouseover', ev => { const r = ev.target.closest('[data-pin]'); if (r && map && markers.has(r.dataset.pin)) markers.get(r.dataset.pin).openPopup(); });
+fetch('data.json').then(r => r.json()).then(d => { D = d; route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
