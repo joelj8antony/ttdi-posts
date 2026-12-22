@@ -4,7 +4,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const main = $('#main'), sheet = $('#sheet'), panel = $('.sheet-panel'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const GROUPS = {eat:'Eat', coffee:'Coffee & bakes', bars:'Bars', do:'Do', shop:'Markets & shops'};
+const GROUPS = {eat:'Eat', coffee:'Coffee & bakes', bars:'Bars', do:'Do', shop:'Markets & shops', care:'Health & beauty', learn:'Schools & classes', services:'Services'};
 const TYPES = {christmas:'Christmas', nye:"New Year's Eve", menu:'Festive menus', recurring:'Every week', event:'Events'};
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -82,6 +82,7 @@ function placeCard(p) {
       ${dist ? `<span class="chip">${dist}</span>` : ''}
       ${p.new ? '<span class="chip new">New</span>' : ''}
       ${p.nonhalal ? '<span class="chip">Non-halal</span>' : ''}
+      ${p.dir ? '<span class="chip">Not yet checked</span>' : ''}
     </div></a>`;
 }
 const section = (kicker, title, body, more) => `<section class="sec"><div class="wrap"><div class="sec-head"><div><div class="kicker">${kicker}</div><h2>${title}</h2></div>${more ? `<a class="more" href="${more[0]}">${more[1]}</a>` : ''}</div>${body}</div></section>`;
@@ -194,7 +195,7 @@ function mapPage() {
     <div class="near-map"><div id="map" role="application" aria-label="Map of places near you"></div>
       <p class="note" style="margin-top:8px">Pins are placed at street level, so they can sit a few doors from the actual shop. Tap Directions on a place for the exact spot.</p></div></div>`;
 }
-const COLORS = {eat:'#1E3A2F', coffee:'#7A5E38', bars:'#6E2B26', do:'#3F6B57', shop:'#55606B'};
+const COLORS = {eat:'#1E3A2F', coffee:'#7A5E38', bars:'#6E2B26', do:'#3F6B57', shop:'#55606B', care:'#8A5A6B', learn:'#4A5F8A', services:'#6B6B5A'};
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   return new Promise((ok, no) => {
@@ -248,11 +249,13 @@ function placeSheet(p) {
     <div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
     ${p.desc ? `<p class="lead">${esc(p.desc)}</p>` : ''}
     ${p.unchecked ? `<div class="warnbox">We have not re-checked this one recently. Confirm it is open before you head out.</div>` : ''}
+    ${p.dir ? `<div class="warnbox">Directory listing from OpenStreetMap. We have not visited or checked this one yet, so confirm it is open before you head out.</div>` : ''}
     ${p.tip ? `<div class="tip"><b>Good to know</b>${esc(p.tip)}</div>` : ''}
     <dl class="facts">
       ${fact('Where', p.address ? esc(p.address) : '', dist ? `About ${dist} from you` : '')}
       ${fact('Hours', p.hours ? esc(p.hours) : '', 'As listed. Check before you head out.')}
       ${fact('Rating', p.rating ? `★ ${p.rating.toFixed(1)}${p.reviews ? ` from ${p.reviews.toLocaleString()} Google reviews` : ' on Google'}` : '', p.checked ? `Read ${nice(p.checked)} ${p.checked.slice(0,4)}` : '')}
+      ${fact('Website', p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${esc(p.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''))}</a>` : '')}
       ${fact('Instagram', p.ig ? `<a href="https://www.instagram.com/${esc(p.ig)}/" target="_blank" rel="noopener">@${esc(p.ig)}</a>` : '')}
     </dl>
     <div class="actions">
@@ -261,7 +264,7 @@ function placeSheet(p) {
       <button class="btn ghost" data-share="${esc(p.name)}">${ico.share}Share</button>
     </div>
     ${evs.length ? `<div class="rel"><div class="kicker">On here</div>${evs.map(eventCard).join('')}</div>` : ''}
-    <p class="note">${p.checked ? `Last checked ${nice(p.checked)} ${p.checked.slice(0,4)}. ` : ''}Prices and hours are as reported and may have changed.${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">Source</a>.` : ''} Something wrong? Tell <a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a>.</p>`;
+    <p class="note">${p.dir ? 'Listing data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. ' : ''}${p.checked ? `Last checked ${nice(p.checked)} ${p.checked.slice(0,4)}. ` : ''}Prices and hours are as reported and may have changed.${p.src ? ` <a href="${esc(p.src)}" target="_blank" rel="noopener">Source</a>.` : ''} Something wrong? Tell <a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a>.</p>`;
 }
 function eventSheet(e) {
   const p = e.place && place(e.place);
@@ -371,6 +374,7 @@ function silentLocate() {
 }
 // hovering or focusing a result opens its pin
 document.addEventListener('mouseover', ev => { const r = ev.target.closest('[data-pin]'); if (r && map && markers.has(r.dataset.pin)) markers.get(r.dataset.pin).openPopup(); });
-fetch('data.json').then(r => r.json()).then(d => { D = d; route(); silentLocate(); })
+Promise.all([fetch('data.json').then(r => r.json()), fetch('directory.json').then(r => r.ok ? r.json() : []).catch(() => [])])
+  .then(([d, dir]) => { D = d; D.checked = d.places.length; D.places = d.places.concat(dir); route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
