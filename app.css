@@ -297,3 +297,10 @@ body.mapfull .fab{display:none}
 .mini-pic .cover{padding:6px;aspect-ratio:1}.mini-pic .cover .cv-k,.mini-pic .cover .cv-v,.mini-pic .cover .cv-logo{display:none}.mini-pic .cover>.mark{position:static;width:32px;height:32px;opacity:.5;margin:auto}
 .mini-pic .mapthumb.poster{aspect-ratio:1}
 .mapthumb.cover,.ecard .mapthumb.cover{aspect-ratio:2/1}
+
+/* area switcher */
+.chips.areas{margin-top:16px}
+.hero .areas .fchip{background:none;border-color:rgba(243,238,227,.3);color:var(--ivory)}
+.hero .areas .fchip[aria-pressed=true]{background:var(--ivory);border-color:var(--ivory);color:var(--green)}
+.area-note{margin-top:18px}
+.tile.street{background:#C8501E}
