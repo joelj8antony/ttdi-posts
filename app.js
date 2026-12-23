@@ -1,4 +1,4 @@
-const BUILD = '20261223110000';
+const BUILD = '20261223113000';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -391,6 +391,15 @@ function plan(q) {
   if (!items.length) return null;
   return {text: lines.join('\n'), items, intent: 'plan', note: 'Prices are as listed by the organiser and can change.'};
 }
+// Halal questions never go to the AI, and only listings that say so themselves are shown.
+const saysHalal = p => !p.nonhalal && /\bhalal\b|muslim[- ]friendly/i.test(p.desc || '') && !/non-halal|pork-free/i.test(p.desc || '');
+function halalAnswer(q, ws) {
+  if (!/\b(halal|muslim)\b/.test(q) || /non[- ]?halal/.test(q)) return null;
+  const toks = ws.filter(w => !STOP.has(w) && !groupOf(w) && !/^(halal|muslim|friendly|food)$/.test(w) && w.length > 1), all = D.places.filter(saysHalal);
+  const hit = toks.length ? all.filter(p => toks.every(t => `${p.name} ${p.cat} ${p.desc}`.toLowerCase().includes(t))) : all, items = (hit.length ? hit : all).slice(0, 5), here1 = AREAS[AREA][0];
+  const lead = !items.length ? `None of our ${here1} listings say whether they are halal.` : toks.length && !hit.length ? `None of our ${here1} listings say they serve halal ${toks.join(' ')}. These are described as halal or Muslim-friendly for other food.` : `These ${here1} listings are described as halal or Muslim-friendly.`;
+  return {text: `${lead} We have not verified halal status, so please ask the seller or look for the JAKIM certificate.`, items, intent: 'halal', unknown: !items.length, plain: true};
+}
 function answer(q0) {
   const q = q0.toLowerCase().trim(), ws = words(q);
   if (/^(hi|hello|hey|helo|hai|yo|salam|assalamualaikum)\b/.test(q) && ws.length < 4 || /\b(help|what can you do)\b/.test(q))
@@ -398,7 +407,7 @@ function answer(q0) {
   const named = ws.length <= 6 && D.places.find(p => !p.dir && p.name.length > 3 && q.includes(p.name.toLowerCase().split(' (')[0]));
   if (named && /\b(open|hours|close|closing|time)\b/.test(q)) return named.hours ? {text: `${named.name}: ${named.hours}. As listed, so check before you head out.`, items: [named], intent: 'hours'}
     : {text: `We have not checked the opening hours for ${named.name} yet.`, items: [named], unknown: true, intent: 'hours-unknown'};
-  return plan(q) || findEvents(q, ws) || findPlaces(q, ws) || findEvents(q, ws, true) || {unknown: true, intent: 'unknown',
+  return halalAnswer(q, ws) || plan(q) || findEvents(q, ws) || findPlaces(q, ws) || findEvents(q, ws, true) || {unknown: true, intent: 'unknown',
     text: 'I do not have an answer for that yet. I have noted the question for the team so we can add it.'};
 }
 function logAsk(q, r) {
@@ -417,7 +426,7 @@ function openChat() { if (!chatbox.hidden) return; chatbox.hidden = false; $('#f
 function closeChat() { chatbox.hidden = true; $('#fab').hidden = false; flushLog(); }
 const AI_URL = 'https://ttd-ask.thingstodottdi.workers.dev';   // the Ask worker's address (worker/ask-worker.js). Empty = built-in answers only.
 const aiItem = x => x.title ? {name: x.title, kind: 'event', where: x.venue, when: [x.when, x.time].filter(Boolean).join(', '), price: x.price, note: x.confirmed ? '' : 'not confirmed with the organiser'}
-  : {name: x.name, kind: x.cat, where: x.address, rating: x.rating ? `${x.rating} from ${x.reviews || 'some'} reviews` : '', dist: here && x.ll ? kmTxt(km(here, x.ll)) : '', price: x.price, note: [x.unchecked ? 'not checked in person yet.' : '', x.desc, x.hours ? 'hours as listed: ' + x.hours : ''].filter(Boolean).join(' ')};
+  : {name: x.name, kind: x.cat, where: x.address, rating: x.rating ? `${x.rating} from ${x.reviews || 'some'} reviews` : '', dist: here && x.ll ? kmTxt(km(here, x.ll)) : '', price: x.price, note: [x.nonhalal ? 'Non-halal.' : '', x.unchecked ? 'not checked in person yet.' : '', x.desc, x.hours ? 'hours as listed: ' + x.hours : ''].filter(Boolean).join(' ')};
 function aiReply(q, r, m) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
   fetch(AI_URL, {method: 'POST', headers: {'Content-Type': 'text/plain'}, signal: ctl.signal,
@@ -433,7 +442,7 @@ function ask(q, retry) {
   const m = r.need ? {bot: 'Share your location and I will sort by distance.', loc: q}
     : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown};
   chat.push(m);
-  if (AI_URL && !r.need && r.intent !== 'help') { m.wait = 1; aiReply(q, r, m); }
+  if (AI_URL && !r.need && !r.plain && r.intent !== 'help') { m.wait = 1; aiReply(q, r, m); }
   logAsk(q, r); store.set('ttd-chat', chat.slice(-30).map(x => x.wait ? {...x, wait: undefined} : x)); drawChat(true);
 }
 const byId = id => event(id) || place(id);
