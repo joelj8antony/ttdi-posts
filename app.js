@@ -42,7 +42,8 @@ function mapThumb(ll) {
   const t = (a, b) => `<img src="https://tile.openstreetmap.org/${z}/${x0 + a}/${y0 + b}.png" alt="" loading="lazy" decoding="async">`;
   return `<div class="mapthumb" role="img" aria-label="Map of the location"><div class="mt-in" style="top:${(50 - 200 * py).toFixed(1)}%">${t(0,0)}${t(1,0)}${t(0,1)}${t(1,1)}</div><i class="mt-pin" style="left:${(px * 100).toFixed(1)}%">${MARK}</i><small>© OpenStreetMap</small></div>`;
 }
-const pic = e => e.img ? `<div class="mapthumb poster"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : mapThumb(e.ll);
+const elogo = e => e.logo ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
+const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : mapThumb(e.ll);
 const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
 const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
@@ -74,7 +75,7 @@ function whenShort(e) {
 function eventCard(e) {
   const where = e.km ? `${e.km} km from TTDI` : 'In TTDI';
   return `<a class="card ecard has-heart" href="#/e/${e.id}">
-    <div class="pic">${pic(e)}${dateBlock(e)}</div>
+    <div class="pic">${pic(e)}${elogo(e)}${dateBlock(e)}</div>
     ${heartBtn(e.id)}
     <h3>${esc(e.title)}</h3>
     <p class="sub">${esc(whenShort(e))}${e.time && e.type !== 'recurring' ? ' · ' + esc(e.time) : ''}${e.venue ? '<br>' + esc(e.venue) : ''}</p>
@@ -430,7 +431,8 @@ function eventSheet(e) {
   const when = e.type === 'recurring' ? esc(e.when) : e.start === e.end ? niceLong(e.start) + ' ' + e.start.slice(0,4) : esc(e.when);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
     <div class="kicker">${TYPES[e.type]}${e.km ? ` · ${e.km} km from TTDI` : ' · In TTDI'}</div><h2 id="sheet-title">${esc(e.title)}</h2>
-    ${e.img || e.ll ? `<a class="piclink" href="${e.img ? esc(e.link) : gmaps(e)}" target="_blank" rel="noopener" aria-label="${e.img ? 'Open the event page' : 'Open in Google Maps'}">${pic(e)}</a>` : ''}
+    ${e.img ? `<a class="piclink" href="${esc(e.link)}" target="_blank" rel="noopener" aria-label="Open the event page">${pic(e, 1)}</a><p class="fine">Poster from the organiser's event page.</p>` : ''}
+    ${e.ll ? `<a class="piclink" href="${gmaps(e)}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${mapThumb(e.ll)}</a>` : ''}
     ${e.confirmed ? `<span class="chip ok">Confirmed with the organiser's page${e.checked ? `, ${nice(e.checked)}` : ''}</span>` : `<div class="warnbox">Listed elsewhere but not yet confirmed with the organiser. Check the event page before you go.</div>`}
     <dl class="facts">
       ${fact('When', when, e.time && e.type !== 'recurring' ? esc(e.time) : '')}
