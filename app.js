@@ -586,7 +586,7 @@ function silentLocate() {
 }
 // hovering or focusing a result opens its pin
 document.addEventListener('mouseover', ev => { const r = ev.target.closest('[data-pin]'); if (r && map && markers.has(r.dataset.pin)) markers.get(r.dataset.pin).openPopup(); });
-Promise.all([fetch('data.json').then(r => r.json()), fetch('directory.json').then(r => r.ok ? r.json() : []).catch(() => [])])
+Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => r.json()), fetch('directory.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).catch(() => [])])
   .then(([d, dir]) => { D = d; D.checked = d.places.length; D.places = d.places.concat(dir); route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
