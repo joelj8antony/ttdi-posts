@@ -1,4 +1,4 @@
-const BUILD = '20261223100400';
+const BUILD = '20261223100721';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -395,20 +395,32 @@ function flushLog() {
 const chatbox = $('#chatbox');
 function openChat() { if (!chatbox.hidden) return; chatbox.hidden = false; $('#fab').hidden = true; drawChat(); if (innerWidth >= 900) $('#aq').focus(); }
 function closeChat() { chatbox.hidden = true; $('#fab').hidden = false; flushLog(); }
+const AI_URL = '';   // the Ask worker's address (worker/ask-worker.js). Empty = built-in answers only.
+const aiItem = x => x.title ? {name: x.title, kind: 'event', where: x.venue, when: [x.when, x.time].filter(Boolean).join(', '), price: x.price, note: x.confirmed ? '' : 'not confirmed with the organiser'}
+  : {name: x.name, kind: x.cat, where: x.address, rating: x.rating ? `${x.rating} from ${x.reviews || 'some'} reviews` : '', dist: here && x.ll ? kmTxt(km(here, x.ll)) : '', note: [x.desc, x.hours ? 'hours as listed: ' + x.hours : ''].filter(Boolean).join(' ')};
+function aiReply(q, r, m) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+  fetch(AI_URL, {method: 'POST', headers: {'Content-Type': 'text/plain'}, signal: ctl.signal,
+    body: JSON.stringify({q, intent: r.intent, draft: r.text, items: (r.items || []).slice(0, 8).map(aiItem)})})
+    .then(x => x.ok ? x.json() : {}).then(j => { if (j.text) { m.bot = j.text; m.ai = 1; } }).catch(() => {})
+    .finally(() => { clearTimeout(t); delete m.wait; store.set('ttd-chat', chat.slice(-30)); if (!chatbox.hidden) drawChat(true); });
+}
 function ask(q, retry) {
   q = String(q).slice(0, 200).trim(); if (!q) return;
   openChat();
   const r = answer(q);
   if (!retry) chat.push({me: q});
-  chat.push(r.need ? {bot: 'Share your location and I will sort by distance.', loc: q}
-    : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown});
-  logAsk(q, r); store.set('ttd-chat', chat.slice(-30)); drawChat(true);
+  const m = r.need ? {bot: 'Share your location and I will sort by distance.', loc: q}
+    : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown};
+  chat.push(m);
+  if (AI_URL && !r.need && r.intent !== 'help') { m.wait = 1; aiReply(q, r, m); }
+  logAsk(q, r); store.set('ttd-chat', chat.slice(-30).map(x => x.wait ? {...x, wait: undefined} : x)); drawChat(true);
 }
 const byId = id => D.events.find(e => e.id === id) || D.places.find(p => p.id === id);
 function drawChat(scroll) {
   const c = $('#chat');
   c.innerHTML = chat.map(m => m.me ? `<div class="msg me">${esc(m.me)}</div>`
-    : `<div class="msg bot"><p>${esc(m.bot).replace(/\n/g, '<br>')}</p>${(m.ids || []).map(byId).filter(Boolean).map(mini).join('')}
+    : `<div class="msg bot">${m.wait ? '<p class="typing" aria-label="Thinking"><i></i><i></i><i></i></p>' : `<p>${esc(m.bot).replace(/\n/g, '<br>')}</p>`}${(m.ids || []).map(byId).filter(Boolean).map(mini).join('')}
       ${m.loc ? `<button class="btn sm" data-askloc="${esc(m.loc)}">${ico.near}Use my location</button>` : ''}
       ${m.more ? `<a class="more" href="${esc(m.more[0])}">${esc(m.more[1])}</a>` : ''}
       ${m.note ? `<small>${esc(m.note)}</small>` : ''}</div>`).join('');
