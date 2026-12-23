@@ -42,9 +42,11 @@ function mapThumb(ll) {
   const t = (a, b) => `<img src="https://tile.openstreetmap.org/${z}/${x0 + a}/${y0 + b}.png" alt="" loading="lazy" decoding="async">`;
   return `<div class="mapthumb" role="img" aria-label="Map of the location"><div class="mt-in" style="top:${(50 - 200 * py).toFixed(1)}%">${t(0,0)}${t(1,0)}${t(0,1)}${t(1,1)}</div><i class="mt-pin" style="left:${(px * 100).toFixed(1)}%">${MARK}</i><small>© OpenStreetMap</small></div>`;
 }
-const elogo = e => e.logo ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
-const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : mapThumb(e.ll);
-const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
+const TYPEW = {christmas: 'Christmas', nye: 'New Year\'s Eve', menu: 'Festive menu', recurring: 'Every week', event: 'Event'};
+const cover = e => `<div class="mapthumb cover c-${e.type}">${e.logo ? `<span class="cv-logo"><img src="${esc(e.logo)}" alt="" loading="lazy"></span>` : MARK}<span class="cv-k">${TYPEW[e.type] || 'Event'}</span><span class="cv-v">${esc((e.venue || '').split(',')[0])}</span></div>`;
+const elogo = e => e.logo && e.img ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
+const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : cover(e);
+const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" style="background:${COLORS[p.group] || ''}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
 const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 const ico = {
@@ -184,7 +186,7 @@ function nearResults() {
   const list = nearList();
   return `<p class="count">${list.length} place${list.length === 1 ? '' : 's'} ${here ? 'near you' : 'from the centre of TTDI'}${F.mRadius ? ` within ${kmTxt(F.mRadius)}` : ''}</p>
     ${list.length ? list.map(({p, k}) => `<a class="near-row" href="#/p/${p.id}" data-pin="${p.id}">
-        <span class="mono ${p.group}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i,'')[0].toUpperCase())}</span>
+        ${badge(p)}
         <span class="near-txt"><b>${esc(p.name)}</b><small>${esc(p.cat)}${p.rating ? ` · ★ ${p.rating.toFixed(1)}` : ''}</small></span>
         <span class="near-km">${kmTxt(k)}</span></a>`).join('')
       : `<div class="empty"><h3>Nothing that close</h3><p>Widen the distance or try another search.</p></div>`}`;
@@ -193,16 +195,18 @@ function mapPage() {
   return `<div class="wrap near"><div class="near-side">
       <div class="page-head" style="padding-top:18px"><div class="kicker">Near me</div><h1 style="font-size:34px">What's around you</h1></div>
       <div class="tools" style="margin-top:12px"><form class="search" role="search" data-live>${ico.search}<input id="mq" type="search" aria-label="Search nearby" placeholder="Coffee, nasi lemak, bar, park…" value="${esc(F.mq)}" autocomplete="off"></form></div>
-      <div class="chips" role="group" aria-label="Filter by type" style="margin-top:10px">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-mgroup="${g}" aria-pressed="${F.mGroup === g}">${l}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Filter by type" style="margin-top:10px">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-mgroup="${g}" aria-pressed="${F.mGroup === g}">${g === 'all' ? '' : `<i class="dot" style="background:${COLORS[g]}"></i>`}${l}</button>`).join('')}</div>
       <div class="tools"><button class="btn sm" data-near>${ico.near}${here ? 'Update my location' : 'Use my location'}</button>
         <select class="select" id="mradius" aria-label="Distance"><option value="0">Any distance</option><option value="0.3">Within 300 m</option><option value="0.5">Within 500 m</option><option value="1">Within 1 km</option><option value="2">Within 2 km</option></select></div>
       ${here ? '' : `<p class="note" id="nearhint" style="margin-top:10px">Tap "Use my location" and allow access to sort everything by distance from where you are. Your location stays on your device.</p>`}
       <div id="nlist" class="near-list">${nearResults()}</div>
     </div>
-    <div class="near-map"><div id="map" role="application" aria-label="Map of places near you"></div>
+    <div class="near-map"><div class="mapbox"><div id="map" role="application" aria-label="Map of places near you"></div>
+      <button class="map-open" data-mapfull aria-label="Open the full map">${ico.near}<span>Open full map</span></button>
+      <button class="map-close cb-btn" data-mapfull aria-label="Close the full map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <p class="note" style="margin-top:8px">Pins are placed at street level, so they can sit a few doors from the actual shop. Tap Directions on a place for the exact spot.</p></div></div>`;
 }
-const COLORS = {eat:'#1E3A2F', coffee:'#7A5E38', bars:'#6E2B26', do:'#3F6B57', shop:'#55606B', care:'#8A5A6B', learn:'#4A5F8A', services:'#6B6B5A'};
+const COLORS = {eat:'#C8501E', coffee:'#7A4A1E', bars:'#6E2B26', do:'#1E7A4A', shop:'#2F5FA8', care:'#B0458A', learn:'#6A4FB0', services:'#4A5560'};
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   return new Promise((ok, no) => {
@@ -214,7 +218,7 @@ async function drawMap() {
   const el = $('#map'); if (!el) return;
   try { await loadLeaflet(); } catch { el.innerHTML = '<div class="empty"><h3>Map could not load</h3><p>Check your connection and try again.</p></div>'; return; }
   const cur = $('#map'); if (!cur || map) return;
-  map = L.map(cur, {zoomControl: true, attributionControl: true}).setView(here || D.centre, 15);
+  map = L.map(cur, {zoomControl: true, attributionControl: true, dragging: innerWidth >= 900 || document.body.classList.contains('mapfull'), scrollWheelZoom: innerWidth >= 900}).setView(here || D.centre, 15);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
   map.rend = L.canvas({padding: .5}).addTo(map);
   map.layer = L.layerGroup().addTo(map);
@@ -225,7 +229,7 @@ function pins(fit) {
   if (!map) return; map.closePopup(); map.layer.clearLayers(); markers.clear();
   const list = nearList(), pts = [];
   for (const {p} of list) {
-    const m = L.circleMarker(p.ll, {renderer: map.rend, radius: 8, color: '#fff', weight: 2, fillColor: COLORS[p.group], fillOpacity: .95}).addTo(map.layer)
+    const m = L.circleMarker(p.ll, {renderer: map.rend, radius: 9, color: '#fff', weight: 2.5, fillColor: COLORS[p.group], fillOpacity: 1}).addTo(map.layer)
       .bindPopup(`<div class="pop"><b>${esc(p.name)}</b><span>${esc(p.cat)}${here ? ' · ' + kmTxt(km(here, p.ll)) : ''}</span><a href="#/p/${p.id}">View details</a> · <a href="${mapsUrl(p)}" target="_blank" rel="noopener">Directions</a></div>`);
     markers.set(p.id, m); pts.push(p.ll);
   }
@@ -504,7 +508,7 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],.mini,[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
   if (t.classList.contains('mini')) { closeChat(); return; }
   const d = t.dataset;
@@ -520,6 +524,7 @@ document.addEventListener('click', ev => {
   else if ('econf' in d) { F.eConfirmed = !F.eConfirmed; render('events'); }
   else if ('pgroup' in d) { F.pGroup = d.pgroup; render('places'); }
   else if ('mgroup' in d) { F.mGroup = d.mgroup; document.querySelectorAll('[data-mgroup]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mgroup === F.mGroup)); refreshNear(true); }
+  else if ('mapfull' in d) { const f = document.body.classList.toggle('mapfull'); if (map) { map.dragging[f || innerWidth >= 900 ? 'enable' : 'disable'](); setTimeout(() => map.invalidateSize(), 60); } }
   else if ('near' in d) locate(() => { if (main.dataset.page === 'map') gotLocation(); else { F.pSort = 'near'; render('places'); } toast('Sorted by distance from you'); });
   else if ('ics' in d) ics(event(d.ics));
   else if ('share' in d) { const data = {title: d.share, text: `${d.share} · Things To Do`, url: location.href};
