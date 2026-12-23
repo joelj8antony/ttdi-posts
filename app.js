@@ -1,4 +1,4 @@
-const BUILD = '20261223103000';
+const BUILD = '20261223110000';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -415,9 +415,9 @@ function flushLog() {
 const chatbox = $('#chatbox');
 function openChat() { if (!chatbox.hidden) return; chatbox.hidden = false; $('#fab').hidden = true; drawChat(); if (innerWidth >= 900) $('#aq').focus(); }
 function closeChat() { chatbox.hidden = true; $('#fab').hidden = false; flushLog(); }
-const AI_URL = '';   // the Ask worker's address (worker/ask-worker.js). Empty = built-in answers only.
+const AI_URL = 'https://ttd-ask.thingstodottdi.workers.dev';   // the Ask worker's address (worker/ask-worker.js). Empty = built-in answers only.
 const aiItem = x => x.title ? {name: x.title, kind: 'event', where: x.venue, when: [x.when, x.time].filter(Boolean).join(', '), price: x.price, note: x.confirmed ? '' : 'not confirmed with the organiser'}
-  : {name: x.name, kind: x.cat, where: x.address, rating: x.rating ? `${x.rating} from ${x.reviews || 'some'} reviews` : '', dist: here && x.ll ? kmTxt(km(here, x.ll)) : '', note: [x.desc, x.hours ? 'hours as listed: ' + x.hours : ''].filter(Boolean).join(' ')};
+  : {name: x.name, kind: x.cat, where: x.address, rating: x.rating ? `${x.rating} from ${x.reviews || 'some'} reviews` : '', dist: here && x.ll ? kmTxt(km(here, x.ll)) : '', price: x.price, note: [x.unchecked ? 'not checked in person yet.' : '', x.desc, x.hours ? 'hours as listed: ' + x.hours : ''].filter(Boolean).join(' ')};
 function aiReply(q, r, m) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
   fetch(AI_URL, {method: 'POST', headers: {'Content-Type': 'text/plain'}, signal: ctl.signal,
