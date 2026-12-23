@@ -12,18 +12,6 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
-const AREAS = {ttdi: ['TTDI', 'Taman Tun Dr Ismail'], pj: ['Petaling Jaya', 'Petaling Jaya'], mk: ['Mont Kiara', 'Mont Kiara, Hartamas and Segambut'], bg: ['Bangsar', 'Bangsar and Pantai Dalam'], bd: ['Bukit Damansara', 'Bukit Damansara']};
-const CITY = {pj: 'Petaling Jaya Selangor', mk: 'Kuala Lumpur', bg: 'Kuala Lumpur', bd: 'Kuala Lumpur'};
-let ALL = null, AREA = 'ttdi';
-const isHome = () => AREA === 'ttdi';
-// D is what the current area shows. ALL is everything, so saved items and shared links work from any area.
-function setArea(a) {
-  AREA = AREAS[a] ? a : 'ttdi'; store.set('ttd-area', AREA);
-  D = {...ALL, places: ALL.places.filter(p => (p.area || 'ttdi') === AREA), events: ALL.events.filter(e => isHome() ? !e.area : e.area === AREA || ALL.also[e.id] === AREA)};
-}
-const areaBar = () => Object.keys(AREAS).length > 1 && ALL.places.some(p => p.area) ? `<div class="chips areas" role="group" aria-label="Choose an area">${Object.entries(AREAS).map(([k, v]) => `<button class="fchip" data-area="${k}" aria-pressed="${AREA === k}">${v[0]}</button>`).join('')}</div>` : '';
-const isStreet = p => !!p.street || !p.dir && /food truck|stall|gerai|warung|hawker|night market|pasar malam/i.test(p.cat || '');
-const inGroup = (p, g) => g === 'all' || (g === 'street' ? isStreet(p) : p.group === g);
 let D = null, saved = new Set(store.get('ttd-saved', [])), here = null, map = null;
 const F = {eType:'soon', eConfirmed:false, pGroup:'all', pSort:'top', q:'', mGroup:'all', mq:'', mRadius:0};
 
@@ -41,10 +29,9 @@ const km = (a, b) => { const R = 6371, t = x => x * Math.PI / 180, dLa = t(b[0]-
   const h = Math.sin(dLa/2)**2 + Math.cos(t(a[0])) * Math.cos(t(b[0])) * Math.sin(dLo/2)**2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const distTxt = p => { if (!p.ll || !here) return ''; const k = km(here, p.ll); return k < 1 ? `${Math.round(k*100)*10} m` : `${k.toFixed(1)} km`; };
 const score = p => p.rating ? p.rating * Math.log10((p.reviews || 1) + 10) : 0;
-const shopName = p => p.name.replace(/\s*\(.*?\)/g, '');
-const mapsUrl = p => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.area ? `${shopName(p)} ${p.address || ''} ${CITY[p.area]}` : `${p.name} ${p.address || ''} Taman Tun Dr Ismail Kuala Lumpur`);
+const mapsUrl = p => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.name} ${p.address || ''} Taman Tun Dr Ismail Kuala Lumpur`);
 const MARK = '<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 45S9 31.5 9 20a15 15 0 0 1 30 0c0 11.5-15 25-15 25z" fill="currentColor"/><path d="m17 20.5 5 5 9.5-10" fill="none" stroke="var(--mark-tick,#F3EEE3)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const goQ = x => x.title ? `${x.venue || x.title}, Malaysia` : x.area ? `${shopName(x)}, ${x.address || ''} ${CITY[x.area]}` : `${x.name}, ${x.address || ''} ${x.dir || x.address ? '' : 'Taman Tun Dr Ismail'} Kuala Lumpur`;
+const goQ = x => x.title ? `${x.venue || x.title}, Malaysia` : `${x.name}, ${x.address || ''} ${x.dir || x.address ? '' : 'Taman Tun Dr Ismail'} Kuala Lumpur`;
 const gmaps = x => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(goQ(x));
 const waze = x => 'https://waze.com/ul?q=' + encodeURIComponent(goQ(x)) + '&navigate=yes';
 const goBtns = x => `<div class="go"><div class="kicker">Get there</div><div class="go-row"><a class="btn" href="${gmaps(x)}" target="_blank" rel="noopener">${ico.pin}Google Maps</a><a class="btn" href="${waze(x)}" target="_blank" rel="noopener">${ico.near}Waze</a></div></div>`;
@@ -60,7 +47,7 @@ const cover = e => `<div class="mapthumb cover c-${e.type}">${e.logo ? `<span cl
 const elogo = e => e.logo && e.img ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
 const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : cover(e);
 const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" style="background:${COLORS[p.group] || ''}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
-const place = id => ALL.places.find(p => p.id === id), event = id => ALL.events.find(e => e.id === id);
+const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 const ico = {
   heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.6 13a4.7 4.7 0 0 1 6.6-6.6l.8.8.8-.8A4.7 4.7 0 0 1 19.4 13z"/></svg>',
@@ -88,7 +75,7 @@ function whenShort(e) {
   return `${nice(e.start)} – ${nice(e.end)}`;
 }
 function eventCard(e) {
-  const ea = e.area || !isHome() && ALL.also[e.id], where = ea ? `In ${AREAS[ea][0]}` : e.km ? `${e.km} km from TTDI` : 'In TTDI';
+  const where = e.km ? `${e.km} km from TTDI` : 'In TTDI';
   return `<a class="card ecard has-heart" href="#/e/${e.id}">
     <div class="pic">${pic(e)}${elogo(e)}${dateBlock(e)}</div>
     ${heartBtn(e.id)}
@@ -110,10 +97,7 @@ function placeCard(p) {
     <div class="foot">
       ${p.rating ? `<span class="chip star">★ <b>${p.rating.toFixed(1)}</b>${p.reviews ? ` (${p.reviews.toLocaleString()})` : ''}</span>` : ''}
       ${dist ? `<span class="chip">${dist}</span>` : ''}
-      ${p.price ? `<span class="chip">${esc(p.price.length > 30 ? p.price.slice(0, 28) + '…' : p.price)}</span>` : ''}
       ${p.new ? '<span class="chip new">New</span>' : ''}
-      ${p.area && p.address ? `<span class="chip">${esc(p.address.length > 38 ? p.address.slice(0, 36) + '…' : p.address)}</span>` : ''}
-      ${p.area && (!p.year || p.year < 2024) ? `<span class="chip warn">${p.year ? `Last seen ${p.year}` : 'Date unknown'}</span>` : ''}
       ${p.nonhalal ? '<span class="chip">Non-halal</span>' : ''}
       ${p.dir ? '<span class="chip">Not yet checked</span>' : ''}
     </div></a>`;
@@ -121,7 +105,7 @@ function placeCard(p) {
 const section = (kicker, title, body, more) => `<section class="sec"><div class="wrap"><div class="sec-head"><div><div class="kicker">${kicker}</div><h2>${title}</h2></div>${more ? `<a class="more" href="${more[0]}">${more[1]}</a>` : ''}</div>${body}</div></section>`;
 const footer = () => `<footer class="footer"><div class="wrap">
   <div class="brand foot-brand">${MARK}<span class="wordmark">Things to do<i>.</i></span></div>
-  <p>A free guide to what's on and where to go near you. Covering Taman Tun Dr Ismail, with Petaling Jaya, Mont Kiara, Bangsar and Bukit Damansara being added.</p>
+  <p>A free guide to what's on and where to go near you. Now covering Taman Tun Dr Ismail.</p>
   <p>Run a place or an event in Taman Tun, or spotted something out of date? Message <a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a> on Instagram.</p>
   <p class="fine">Details come from public sources and organisers' own pages, with the date each was last checked. Hours, prices and dates change: check before you head out. Map data © OpenStreetMap contributors. Guide updated ${nice(D.built)} ${D.built.slice(0,4)}.</p>
 </div></footer>`;
@@ -132,20 +116,16 @@ function home() {
   const ev = D.events.filter(live), wk = addDays(TODAY, 7);
   const soon = ev.filter(e => e.type !== 'recurring' && e.start <= wk && e.type !== 'menu').sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || a.start.localeCompare(b.start));
   const top = D.places.filter(p => p.rating).sort((a, b) => score(b) - score(a)).slice(0, 6);
-  const d = d8(TODAY), main5 = isHome() ? ['eat', 'coffee', 'bars', 'do', 'shop'] : ['street', 'eat', 'coffee', 'bars', 'shop'].filter(g => D.places.some(p => inGroup(p, g)));
-  const cheap = isHome() ? [] : D.places.filter(p => isStreet(p) && p.price && p.year >= 2024 && !/to confirm/.test(p.address || '')).sort((a, b) => ((/\d+(\.\d+)?/.exec(a.price) || [99])[0] - (/\d+(\.\d+)?/.exec(b.price) || [99])[0])).slice(0, 9);
-  const counts = g => D.places.filter(p => inGroup(p, g)).length;
+  const d = d8(TODAY), main5 = ['eat', 'coffee', 'bars', 'do', 'shop'];
+  const counts = g => D.places.filter(p => p.group === g).length;
   return `<section class="hero"><div class="wrap">
-    <div class="kicker">${AREAS[AREA][1]} · ${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</div>
+    <div class="kicker">Taman Tun Dr Ismail · ${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</div>
     <h1>What do you feel like doing?</h1>
     <form class="search" data-askhome><label class="skip" for="q">Ask the guide</label>${ico.search}<input id="q" type="search" placeholder="Best nasi lemak near me" autocomplete="off" enterkeyhint="search"></form>
     <div class="hero-sugg">${SUGG.slice(1, 4).map(t => `<button data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    ${areaBar()}
   </div></section>
-  ${isHome() ? '' : `<div class="wrap"><div class="warnbox area-note">A first list for ${AREAS[AREA][1]}, gathered from public sources. We have not visited these yet, so check before you head out.</div></div>`}
-  ${cheap.length ? section('Cheap and local', 'From the stalls and trucks', `<div class="grid">${cheap.map(placeCard).join('')}</div>`, ['#/places?g=street', `All ${counts('street')}`]) : ''}
   ${soon.length ? section('This week', "What's on", `<div class="scroller">${soon.slice(0, 8).map(eventCard).join('')}</div>`, ['#/events', `All ${ev.length}`]) : ''}
-  ${section('Browse', 'Find a place', `<div class="tiles">${main5.map(g => `<a class="tile ${g}" href="#/places?g=${g}"><b>${g === 'street' ? 'Stalls & street food' : GROUPS[g]}</b><span>${counts(g)} place${counts(g) === 1 ? '' : 's'}</span></a>`).join('')}${isHome() ? '<a class="tile all" href="#/map"><b>Near me</b><span>Everything on the map</span></a>' : '<a class="tile all" href="#/places?g=all"><b>Everything</b><span>' + D.places.length + ' places</span></a>'}</div>`)}
+  ${section('Browse', 'Find a place', `<div class="tiles">${main5.map(g => `<a class="tile ${g}" href="#/places?g=${g}"><b>${GROUPS[g]}</b><span>${counts(g)} places</span></a>`).join('')}<a class="tile all" href="#/map"><b>Near me</b><span>Everything on the map</span></a></div>`)}
   ${top.length ? section('Well reviewed', 'Where residents keep going back', `<div class="grid">${top.map(placeCard).join('')}</div>`, ['#/places', 'All places']) : ''}
   ${feedback()}
   ${footer()}`;
@@ -153,7 +133,7 @@ function home() {
 
 function eventsPage() {
   const all = D.events.filter(live), wk = addDays(TODAY, 7);
-  const tabs = [['soon', 'This week', e => e.type !== 'recurring' && e.start <= wk], ['all', 'Everything', () => true], ['ttdi', 'In TTDI', e => isHome() && !e.km],
+  const tabs = [['soon', 'This week', e => e.type !== 'recurring' && e.start <= wk], ['all', 'Everything', () => true], ['ttdi', 'In TTDI', e => !e.km],
     ['christmas', 'Christmas', e => e.type === 'christmas'], ['nye', "New Year's Eve", e => e.type === 'nye'], ['menu', 'Festive menus', e => e.type === 'menu'],
     ['recurring', 'Every week', e => e.type === 'recurring'], ['free', 'Free', e => /free/i.test(e.price || '')]].filter(t => all.some(t[2]) || t[0] === 'all');
   if (!tabs.some(t => t[0] === F.eType)) F.eType = 'all';
@@ -165,8 +145,8 @@ function eventsPage() {
     const k = e.type === 'recurring' ? 'Every week' : e.start <= TODAY ? 'On now' : niceLong(e.start);
     (groups.get(k) || groups.set(k, []).get(k)).push(e);
   }
-  return `<div class="wrap"><div class="page-head"><div class="kicker">What's on</div><h1>Events in and around ${AREAS[AREA][0]}</h1>
-    <p>Each listing links straight to its own event page. "Confirmed" means we checked it against the organiser's page.</p>${areaBar()}</div>
+  return `<div class="wrap"><div class="page-head"><div class="kicker">What's on</div><h1>Events in and around TTDI</h1>
+    <p>Each listing links straight to its own event page. "Confirmed" means we checked it against the organiser's page.</p></div>
     <div class="filters"><div class="chips" role="group" aria-label="Filter events">${tabs.map(t => `<button class="fchip" data-etype="${t[0]}" aria-pressed="${F.eType === t[0]}">${t[1]}<small>${all.filter(t[2]).length}</small></button>`).join('')}
       <button class="fchip" data-econf aria-pressed="${F.eConfirmed}">Confirmed only</button></div></div>
     ${list.length ? [...groups].map(([k, v]) => `<div class="day">${k}</div><div class="grid">${v.map(eventCard).join('')}</div>`).join('') : `<div class="empty"><h3>Nothing here yet</h3><p>Try another filter.</p></div>`}
@@ -175,20 +155,20 @@ function eventsPage() {
 
 function placeList() {
   const q = F.q.trim().toLowerCase();
-  let list = D.places.filter(p => inGroup(p, F.pGroup) && (!q || `${p.name} ${p.cat} ${p.desc || ''} ${p.tip || ''} ${p.address || ''}`.toLowerCase().includes(q)));
-  const by = {top: (a, b) => score(b) - score(a) || (a.unchecked ? 1 : 0) - (b.unchecked ? 1 : 0) || (b.street || 0) - (a.street || 0) || (b.hours ? 1 : 0) - (a.hours ? 1 : 0) || a.name.localeCompare(b.name),
+  let list = D.places.filter(p => (F.pGroup === 'all' || p.group === F.pGroup) && (!q || `${p.name} ${p.cat} ${p.desc || ''} ${p.tip || ''} ${p.address || ''}`.toLowerCase().includes(q)));
+  const by = {top: (a, b) => score(b) - score(a) || (a.unchecked ? 1 : 0) - (b.unchecked ? 1 : 0) || a.name.localeCompare(b.name),
     near: (a, b) => (a.ll ? km(here || D.centre, a.ll) : 99) - (b.ll ? km(here || D.centre, b.ll) : 99), az: (a, b) => a.name.localeCompare(b.name),
     new: (a, b) => (b.new ? 1 : 0) - (a.new ? 1 : 0) || a.name.localeCompare(b.name)};
   list.sort(by[F.pSort]);
   const evHits = q ? D.events.filter(live).filter(e => `${e.title} ${e.venue || ''} ${(e.details || []).join(' ')}`.toLowerCase().includes(q)) : [];
-  return `<p class="count">${list.length} place${list.length === 1 ? '' : 's'}${q ? ` for “${esc(F.q.trim())}”` : ''}${F.pSort === 'near' && !isHome() ? ' · we do not have exact distances for this area yet' : F.pSort === 'near' && !here ? ' · distances from the centre of TTDI until you tap Near me' : ''}</p>
+  return `<p class="count">${list.length} place${list.length === 1 ? '' : 's'}${q ? ` for “${esc(F.q.trim())}”` : ''}${F.pSort === 'near' && !here ? ' · distances from the centre of TTDI until you tap Near me' : ''}</p>
     ${list.length ? `<div class="grid">${list.map(placeCard).join('')}</div>` : `<div class="empty"><h3>No places match</h3><p>Try a shorter search, or another category.</p></div>`}
     ${evHits.length ? `<div class="day">Events matching</div><div class="grid">${evHits.map(eventCard).join('')}</div>` : ''}`;
 }
 function placesPage() {
-  const n = g => D.places.filter(p => inGroup(p, g)).length;
-  return `<div class="wrap"><div class="page-head"><div class="kicker">Places</div><h1>Eat, drink, do and discover</h1>${areaBar()}</div>
-    <div class="filters"><div class="chips" role="group" aria-label="Filter places">${[['all', 'All'], ['street', 'Stalls & street food'], ...Object.entries(GROUPS)].filter(([g]) => isHome() && g !== 'street' || n(g)).map(([g, l]) => `<button class="fchip" data-pgroup="${g}" aria-pressed="${F.pGroup === g}">${l}<small>${n(g)}</small></button>`).join('')}</div>
+  const n = g => D.places.filter(p => g === 'all' || p.group === g).length;
+  return `<div class="wrap"><div class="page-head"><div class="kicker">Places</div><h1>Eat, drink, do and discover</h1></div>
+    <div class="filters"><div class="chips" role="group" aria-label="Filter places">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-pgroup="${g}" aria-pressed="${F.pGroup === g}">${l}<small>${n(g)}</small></button>`).join('')}</div>
       <div class="tools"><form class="search" role="search" data-live>${ico.search}<input id="pq" type="search" aria-label="Search places" placeholder="Search places, dishes, streets" value="${esc(F.q)}" autocomplete="off"></form>
         <select class="select" id="psort" aria-label="Sort places"><option value="top">Top rated</option><option value="near">Nearest</option><option value="new">New first</option><option value="az">A to Z</option></select>
         <button class="btn ghost sm" data-near>${ico.near}Near me</button></div></div>
@@ -197,7 +177,7 @@ function placesPage() {
 
 function nearList() {
   const q = F.mq.trim().toLowerCase(), o = here || D.centre;
-  return ALL.places.filter(p => p.ll && (F.mGroup === 'all' || p.group === F.mGroup)
+  return D.places.filter(p => p.ll && (F.mGroup === 'all' || p.group === F.mGroup)
       && (!q || `${p.name} ${p.cat} ${p.desc || ''} ${p.tip || ''} ${p.address || ''}`.toLowerCase().includes(q)))
     .map(p => ({p, k: km(o, p.ll)})).filter(x => !F.mRadius || x.k <= F.mRadius).sort((x, y) => x.k - y.k);
 }
@@ -213,7 +193,7 @@ function nearResults() {
 }
 function mapPage() {
   return `<div class="wrap near"><div class="near-side">
-      <div class="page-head" style="padding-top:18px"><div class="kicker">Near me</div><h1 style="font-size:34px">What's around you</h1><p class="note">The map covers TTDI for now. Other areas are listed under Places.</p></div>
+      <div class="page-head" style="padding-top:18px"><div class="kicker">Near me</div><h1 style="font-size:34px">What's around you</h1></div>
       <div class="tools" style="margin-top:12px"><form class="search" role="search" data-live>${ico.search}<input id="mq" type="search" aria-label="Search nearby" placeholder="Coffee, nasi lemak, bar, park…" value="${esc(F.mq)}" autocomplete="off"></form></div>
       <div class="chips" role="group" aria-label="Filter by type" style="margin-top:10px">${[['all', 'All'], ...Object.entries(GROUPS)].map(([g, l]) => `<button class="fchip" data-mgroup="${g}" aria-pressed="${F.mGroup === g}">${g === 'all' ? '' : `<i class="dot" style="background:${COLORS[g]}"></i>`}${l}</button>`).join('')}</div>
       <div class="tools"><button class="btn sm" data-near>${ico.near}${here ? 'Update my location' : 'Use my location'}</button>
@@ -265,7 +245,7 @@ function pins(fit) {
 function refreshNear(fit) { const n = $('#nlist'); if (n) n.innerHTML = nearResults(); pins(fit); }
 
 function savedPage() {
-  const ps = ALL.places.filter(p => saved.has(p.id)), es = ALL.events.filter(e => saved.has(e.id) && live(e));
+  const ps = D.places.filter(p => saved.has(p.id)), es = D.events.filter(e => saved.has(e.id) && live(e));
   return `<div class="wrap"><div class="page-head"><div class="kicker">Saved</div><h1>Your shortlist</h1><p>Saved on this device only. No account needed.</p></div>
     ${ps.length + es.length ? `${es.length ? `<div class="day">Events</div><div class="grid">${es.map(eventCard).join('')}</div>` : ''}${ps.length ? `<div class="day">Places</div><div class="grid">${ps.map(placeCard).join('')}</div>` : ''}`
       : `<div class="empty"><h3>Nothing saved yet</h3><p>Tap the heart on a place or an event to keep it here.</p><p style="margin-top:18px"><a class="btn" href="#/places">Browse places</a></p></div>`}
@@ -300,7 +280,7 @@ const mini = x => x.title
   : `<a class="mini" href="#/p/${x.id}">${badge(x)}<div><b>${esc(x.name)}</b><span>${esc(x.cat)}${x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}${here && x.ll ? ' · ' + kmTxt(km(here, x.ll)) : ''}${x.dir || x.unchecked ? ' · not yet checked' : ''}</span></div></a>`;
 
 function findPlaces(q, ws) {
-  const near = isHome() && /near me|nearby|nearest|closest|around me|near here|dekat/.test(q), best = /\b(best|top|good|great|popular|famous)\b/.test(q);
+  const near = /near me|nearby|nearest|closest|around me|near here|dekat/.test(q), best = /\b(best|top|good|great|popular|famous)\b/.test(q);
   const groups = [...new Set(ws.map(groupOf).filter(Boolean))], toks = ws.filter(w => !STOP.has(w) && !groupOf(w) && w.length > 1);
   if (!toks.length && !groups.length) return null;
   const hay = p => [p.name.toLowerCase(), (p.cat || '').toLowerCase(), ((p.desc || '') + ' ' + (p.tip || '')).toLowerCase()];
@@ -319,7 +299,7 @@ function findPlaces(q, ws) {
   const tier = x => (x.s >= 2 * Math.max(toks.length, 1) ? 0 : 1);
   pool.sort((a, b) => b.hit - a.hit || (a.p.dir ? 1 : 0) - (b.p.dir ? 1 : 0) || tier(a) - tier(b) || (near ? dist(a) - dist(b) : 0) || b.s - a.s || score(b.p) - score(a.p));
   const list = pool.slice(0, 5).map(x => x.p), rated = list.some(p => p.rating), what = toks.join(' ') || (KIDS.test(q) ? 'children and families' : GROUPS[groups[0]].toLowerCase());
-  let text = !isHome() ? `Here is what we list for ${what} in ${AREAS[AREA][0]}. None of it has been checked in person yet:` : near ? `Closest to you for ${what}:` : best && rated ? `For ${what}, these are the ones we list, best reviewed first:` : `Here is what we list for ${what}:`;
+  let text = near ? `Closest to you for ${what}:` : best && rated ? `For ${what}, these are the ones we list, best reviewed first:` : `Here is what we list for ${what}:`;
   if (best && !rated) text += ' We have not ranked these yet, so this is not a best-of list.';
   if (partial) text += ' Nothing matched every word, so these are the closest matches.';
   return {text, items: list, more: pool.length > 5 ? ['#/places?q=' + encodeURIComponent(toks.join(' ')), `See all ${pool.length}`] : null, intent: near ? 'places-near' : 'places'};
@@ -336,7 +316,7 @@ function findEvents(q, ws, force) {
   if (toks.length) { const m = list.filter(e => toks.some(t => (e.title + ' ' + e.venue + ' ' + (e.details || []).join(' ')).toLowerCase().includes(t))); if (m.length) list = m; else if (!timey) return null; }
   if (!list.length) return timey ? {text: `We have nothing listed ${free ? 'that is free ' : ''}${kids ? 'for children ' : ''}${win[2]}. Try the full list.`, more: ['#/events', "All of what's on"], intent: 'events-none'} : null;
   list.sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || (a.start || '').localeCompare(b.start || ''));
-  return {text: `${free ? 'Free' : kids ? 'For the children' : 'On'} ${win[2]}${isHome() ? ', nearest to TTDI first' : ` in ${AREAS[AREA][0]}`}:`, items: list.slice(0, 5), more: list.length > 5 ? ['#/events', `See all ${list.length}`] : null, intent: 'events'};
+  return {text: `${free ? 'Free' : kids ? 'For the children' : 'On'} ${win[2]}, nearest to TTDI first:`, items: list.slice(0, 5), more: list.length > 5 ? ['#/events', `See all ${list.length}`] : null, intent: 'events'};
 }
 function plan(q) {
   const m = /(?:rm|myr)\s*(\d{2,5})|(\d{2,5})\s*(?:ringgit|rm|bucks)/.exec(q), budget = m ? +(m[1] || m[2]) : null;
@@ -391,7 +371,7 @@ function ask(q, retry) {
     : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown});
   logAsk(q, r); store.set('ttd-chat', chat.slice(-30)); drawChat(true);
 }
-const byId = id => event(id) || place(id);
+const byId = id => D.events.find(e => e.id === id) || D.places.find(p => p.id === id);
 function drawChat(scroll) {
   const c = $('#chat');
   c.innerHTML = chat.map(m => m.me ? `<div class="msg me">${esc(m.me)}</div>`
@@ -426,17 +406,16 @@ const feedback = () => `<section class="sec"><div class="wrap"><div class="fbbox
 /* ---------- detail sheets ---------- */
 const fact = (k, v, small) => v ? `<div><dt>${k}</dt><dd>${v}${small ? `<small>${small}</small>` : ''}</dd></div>` : '';
 function placeSheet(p) {
-  const evs = ALL.events.filter(e => e.place === p.id && live(e)), dist = distTxt(p);
+  const evs = D.events.filter(e => e.place === p.id && live(e)), dist = distTxt(p);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
     ${p.logo ? badge(p, 'big') : ''}<div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
     ${p.desc ? `<p class="lead">${esc(p.desc)}</p>` : ''}
-    ${p.unchecked ? `<div class="warnbox">${p.area ? `From ${esc(p.by || 'a public source')}${p.year ? `, ${p.year}` : ''}. We have not checked it ourselves.` : 'We have not re-checked this one recently.'} Confirm it is open before you head out.</div>` : ''}
+    ${p.unchecked ? `<div class="warnbox">We have not re-checked this one recently. Confirm it is open before you head out.</div>` : ''}
     ${p.dir ? `<div class="warnbox">Directory listing from OpenStreetMap. We have not visited or checked this one yet, so confirm it is open before you head out.</div>` : ''}
     ${p.tip ? `<div class="tip"><b>Good to know</b>${esc(p.tip)}</div>` : ''}
     <dl class="facts">
       ${fact('Where', p.address ? esc(p.address) : '', dist ? `About ${dist} from you` : '')}
       ${fact('Hours', p.hours ? esc(p.hours) : '', 'As listed. Check before you head out.')}
-      ${fact('Price', p.price ? esc(p.price) : '', 'As reported')}
       ${fact('Rating', p.rating ? `★ ${p.rating.toFixed(1)}${p.reviews ? ` from ${p.reviews.toLocaleString()} Google reviews` : ' on Google'}` : '', p.checked ? `Read ${nice(p.checked)} ${p.checked.slice(0,4)}` : '')}
       ${fact('Website', p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${esc(p.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''))}</a>` : '')}
       ${fact('Instagram', p.ig ? `<a href="https://www.instagram.com/${esc(p.ig)}/" target="_blank" rel="noopener">@${esc(p.ig)}</a>` : '')}
@@ -455,7 +434,7 @@ function eventSheet(e) {
   const p = e.place && place(e.place);
   const when = e.type === 'recurring' ? esc(e.when) : e.start === e.end ? niceLong(e.start) + ' ' + e.start.slice(0,4) : esc(e.when);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
-    <div class="kicker">${TYPES[e.type]}${e.area ? ` · In ${AREAS[e.area][0]}` : e.km ? ` · ${e.km} km from TTDI` : ' · In TTDI'}</div><h2 id="sheet-title">${esc(e.title)}</h2>
+    <div class="kicker">${TYPES[e.type]}${e.km ? ` · ${e.km} km from TTDI` : ' · In TTDI'}</div><h2 id="sheet-title">${esc(e.title)}</h2>
     ${e.img ? `<a class="piclink" href="${esc(e.link)}" target="_blank" rel="noopener" aria-label="Open the event page">${pic(e, 1)}</a><p class="fine">Poster from the organiser's event page.</p>` : ''}
     ${e.ll ? `<a class="piclink" href="${gmaps(e)}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${mapThumb(e.ll)}</a>` : ''}
     ${e.confirmed ? `<span class="chip ok">Confirmed with the organiser's page${e.checked ? `, ${nice(e.checked)}` : ''}</span>` : `<div class="warnbox">Listed elsewhere but not yet confirmed with the organiser. Check the event page before you go.</div>`}
@@ -502,7 +481,6 @@ function route() {
   const wasOpen = !sheet.hidden;
   sheet.hidden = true; document.body.style.overflow = '';
   const page = ['events', 'places', 'map', 'saved'].includes(parts[0]) ? parts[0] : 'home';
-  if (q.get('a') && AREAS[q.get('a')] && q.get('a') !== AREA) { setArea(q.get('a')); F.pGroup = 'all'; }
   if (q.get('t')) F.eType = q.get('t');
   if (q.get('g')) F.pGroup = q.get('g');
   if (q.has('q') && page === 'places') F.q = q.get('q');
@@ -530,7 +508,7 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-area],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
   if (t.classList.contains('mini')) { closeChat(); return; }
   const d = t.dataset;
@@ -542,7 +520,6 @@ document.addEventListener('click', ev => {
   else if ('chatopen' in d) openChat();
   else if ('chatclose' in d) closeChat();
   else if ('mic' in d) listen(t);
-  else if ('area' in d) { setArea(d.area); F.pGroup = 'all'; F.q = ''; F.eType = 'soon'; F.eConfirmed = false; render(main.dataset.page); toast(AREAS[AREA][1]); }
   else if ('etype' in d) { F.eType = d.etype; render('events'); }
   else if ('econf' in d) { F.eConfirmed = !F.eConfirmed; render('events'); }
   else if ('pgroup' in d) { F.pGroup = d.pgroup; render('places'); }
@@ -577,10 +554,7 @@ function silentLocate() {
 }
 // hovering or focusing a result opens its pin
 document.addEventListener('mouseover', ev => { const r = ev.target.closest('[data-pin]'); if (r && map && markers.has(r.dataset.pin)) markers.get(r.dataset.pin).openPopup(); });
-Promise.all([fetch('data.json').then(r => r.json()), fetch('directory.json').then(r => r.ok ? r.json() : []).catch(() => []),
-  fetch('areas.json').then(r => r.ok ? r.json() : null).catch(() => null)])
-  .then(([d, dir, ar]) => { const x = ar || {places: [], events: [], also: {}};
-    ALL = {...d, checked: d.places.length, also: x.also || {}, places: d.places.concat(dir, x.places), events: d.events.concat(x.events)};
-    setArea(ar ? store.get('ttd-area', 'ttdi') : 'ttdi'); route(); silentLocate(); })
+Promise.all([fetch('data.json').then(r => r.json()), fetch('directory.json').then(r => r.ok ? r.json() : []).catch(() => [])])
+  .then(([d, dir]) => { D = d; D.checked = d.places.length; D.places = d.places.concat(dir); route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
