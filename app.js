@@ -43,10 +43,42 @@ function mapThumb(ll) {
   return `<div class="mapthumb" role="img" aria-label="Map of the location"><div class="mt-in" style="top:${(50 - 200 * py).toFixed(1)}%">${t(0,0)}${t(1,0)}${t(0,1)}${t(1,1)}</div><i class="mt-pin" style="left:${(px * 100).toFixed(1)}%">${MARK}</i><small>© OpenStreetMap</small></div>`;
 }
 const TYPEW = {christmas: 'Christmas', nye: 'New Year\'s Eve', menu: 'Festive menu', recurring: 'Every week', event: 'Event'};
-const cover = e => `<div class="mapthumb cover c-${e.type}">${e.logo ? `<span class="cv-logo"><img src="${esc(e.logo)}" alt="" loading="lazy"></span>` : MARK}<span class="cv-k">${TYPEW[e.type] || 'Event'}</span><span class="cv-v">${esc((e.venue || '').split(',')[0])}</span></div>`;
+const ART = {
+  run: '<circle cx="24" cy="27" r="13"/><path d="M24 27v-7M24 27l5 3M20 9h8M24 9v5M35 15l2.5-2.5"/>',
+  dance: '<path d="M17 34V13l17-4v21"/><circle cx="13" cy="34" r="4"/><circle cx="30" cy="30" r="4"/><path d="M17 19l17-4"/>',
+  food: '<path d="M8 33h32M11 33a13 13 0 0 1 26 0M24 20v-3"/><circle cx="24" cy="15" r="2"/><path d="M6 38h36"/>',
+  coffee: '<path d="M10 20h22v9a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9zM32 23h3a4 4 0 0 1 0 8h-3.500M16 14c-1.500-2 1.500-3 0-6M23 14c-1.500-2 1.500-3 0-6"/>',
+  tree: '<path d="M24 7l7 10h-4l7 9h-5l7 9H12l7-9h-5l7-9h-4zM24 35v6"/><path d="M24 3v2M22.800 4h2.400"/>',
+  nye: '<path d="M24 24V8M24 24l11-11M24 24h16M24 24l11 11M24 24v16M24 24L13 35M24 24H8M24 24L13 13"/><circle cx="24" cy="24" r="3"/>',
+  yoga: '<path d="M24 38c-7-3-9-10-9-16 4 1 7 4 9 8 2-4 5-7 9-8 0 6-2 13-9 16zM24 30c-1-6 0-12 0-20 0 8 1 14 0 20zM15 34c-5 0-8-2-10-5 4-2 7-2 10-1M33 34c5 0 8-2 10-5-4-2-7-2-10-1"/>',
+  games: '<rect x="9" y="9" width="30" height="30" rx="6"/><circle cx="17" cy="17" r="1.800"/><circle cx="31" cy="17" r="1.800"/><circle cx="24" cy="24" r="1.800"/><circle cx="17" cy="31" r="1.800"/><circle cx="31" cy="31" r="1.800"/>',
+  make: '<path d="M10 38l3-10L32 9l7 7-19 19zM28 13l7 7M13 28l7 7"/>',
+  mic: '<rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 23a13 13 0 0 0 26 0M24 36v6M17 42h14"/>',
+  art: '<rect x="7" y="10" width="34" height="28" rx="2"/><path d="M7 32l10-10 8 8 5-5 11 9"/><circle cx="32" cy="18" r="3"/>',
+  bar: '<path d="M9 9h30L24 26zM24 26v13M16 39h16M14 15h20"/>',
+  shop: '<path d="M9 17h30l-3 23H12zM17 17v-3a7 7 0 0 1 14 0v3"/>',
+  park: '<path d="M24 41V27M24 27c-9 0-13-6-11-12 1-5 6-8 11-8s10 3 11 8c2 6-2 12-11 12zM24 33l6-5M10 41h28"/>',
+  care: '<path d="M24 40S8 30 8 18.500A8.500 8.500 0 0 1 24 15a8.500 8.500 0 0 1 16 3.500C40 30 24 40 24 40z"/>',
+  learn: '<path d="M6 13c6-2 12-2 18 2 6-4 12-4 18-2v24c-6-2-12-2-18 2-6-4-12-4-18-2zM24 15v24"/>',
+  tool: '<path d="M31 8a8 8 0 0 0-9 11L8 33l7 7 14-14a8 8 0 0 0 11-9l-6 6-5-5z"/>',
+  star: '<path d="M24 6l5 12 13 1-10 9 3 13-11-7-11 7 3-13L6 19l13-1z"/>'
+};
+for (const k in ART) ART[k] = ART[k].replace(/(\d)\.(\d)00/g, '$1.$2');
+const art = (k, cls = '') => `<svg class="art ${cls}" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ART[k] || ART.star}</svg>`;
+const TOPIC = [[/\brun|plog|trail|marathon|\bkm\b/i, 'run'], [/danc|berdansa|salsa|bachata|swing|party night|mixtape|dj\b/i, 'dance'], [/yoga|pilates|wellness|bloom|barre/i, 'yoga'], [/board game|bgtg|gaming/i, 'games'],
+  [/workshop|craft|embroider|tatreez|sewing|pottery|paint/i, 'make'], [/speaking|talk|comedy|lecture|intake|expo|seminar/i, 'mic'], [/auction|art\b|gallery|exhibit|musical|theatre/i, 'art'],
+  [/cookie|bake|coffee|cafe|kopi/i, 'coffee'], [/countdown|new year|nye/i, 'nye'], [/wine|bar\b|cocktail|whisky/i, 'bar'], [/menu|dinner|lunch|platter|buffet|nasi|restaurant|feast/i, 'food'], [/christmas|santa|xmas/i, 'tree'], [/market|bazaar|pasar/i, 'shop']];
+const topic = e => (TOPIC.find(([r]) => r.test(e.title)) || TOPIC.find(([r]) => r.test(e.title + ' ' + (e.details || []).join(' '))) || [0, {christmas: 'tree', nye: 'nye', menu: 'food', recurring: 'star'}[e.type] || 'star'])[1];
+const PAL = ['p-green', 'p-ox', 'p-tan', 'p-ivory', 'p-moss', 'p-clay'];
+const hash = t => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const cover = e => { const k = topic(e), h = hash(e.id);
+  return `<div class="mapthumb cover ${PAL[h % PAL.length]} s${h % 3}"><i class="cv-b1"></i><i class="cv-b2"></i><i class="cv-b3"></i>${art(k, 'cv-art')}${e.logo ? `<span class="cv-logo"><img src="${esc(e.logo)}" alt="" loading="lazy"></span>` : ''}<span class="cv-k">${TYPEW[e.type] || 'Event'}</span><span class="cv-v">${esc((e.venue || '').split(',')[0])}</span></div>`; };
+const GART = {eat: 'food', coffee: 'coffee', bars: 'bar', do: 'park', shop: 'shop', care: 'care', learn: 'learn', services: 'tool'};
+const PTOPIC = [[/dance|salsa|music|record|vinyl/i, 'dance'], [/yoga|pilates|gym|fitness/i, 'yoga'], [/gallery|art\b|studio/i, 'art'], [/gaming|board game/i, 'games'], [/workshop|craft|creative/i, 'make'], [/run|trail|court|sport|tennis|pickle|badminton/i, 'run']];
+const ptopic = p => (PTOPIC.find(([r]) => r.test(p.name + ' ' + p.cat)) || [0, GART[p.group] || 'star'])[1];
 const elogo = e => e.logo && e.img ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
 const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : cover(e);
-const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" style="background:${COLORS[p.group] || ''}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
+const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ico ${p.group} ${cls}" style="--c:${COLORS[p.group] || '#1E3A2F'}" aria-hidden="true">${art(ptopic(p))}</div>`;
 const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 const ico = {
@@ -408,7 +440,7 @@ const fact = (k, v, small) => v ? `<div><dt>${k}</dt><dd>${v}${small ? `<small>$
 function placeSheet(p) {
   const evs = D.events.filter(e => e.place === p.id && live(e)), dist = distTxt(p);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
-    ${p.logo ? badge(p, 'big') : ''}<div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
+    ${p.logo ? badge(p, 'big') : `<div class="pbanner" style="--c:${COLORS[p.group] || '#1E3A2F'}"><i class="cv-b1"></i><i class="cv-b2"></i>${art(ptopic(p), 'cv-art')}</div>`}<div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
     ${p.desc ? `<p class="lead">${esc(p.desc)}</p>` : ''}
     ${p.unchecked ? `<div class="warnbox">We have not re-checked this one recently. Confirm it is open before you head out.</div>` : ''}
     ${p.dir ? `<div class="warnbox">Directory listing from OpenStreetMap. We have not visited or checked this one yet, so confirm it is open before you head out.</div>` : ''}
