@@ -249,7 +249,7 @@ function savedPage() {
 
 /* ---------- ask ---------- */
 // Where questions are sent so the team can see what people ask. Leave url empty to keep them on this device only.
-const SEND = 'https://formsubmit.co/ajax/thingstodottdi@gmail.com';
+const SEND = 'https://formsubmit.co/ajax/75b72d9d32ed1348b7c8db0c0732c30d';
 const send = (subject, fields) => !SEND ? Promise.resolve(false) : fetch(SEND, {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json', Accept: 'application/json'},
   body: JSON.stringify({_subject: subject, _template: 'table', _captcha: 'false', ...fields})}).then(r => r.json()).then(j => String(j.success) === 'true').catch(() => false);
 let chat = store.get('ttd-chat', []);
