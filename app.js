@@ -1,4 +1,4 @@
-const BUILD = '20261223113000';
+const BUILD = '20261223103538';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -78,6 +78,22 @@ const ART = {
   star: '<path d="M24 6l5 12 13 1-10 9 3 13-11-7-11 7 3-13L6 19l13-1z"/>'
 };
 for (const k in ART) ART[k] = ART[k].replace(/(\d)\.(\d)00/g, '$1.$2');
+Object.assign(ART, {
+  noodle: '<path d="M7 24h34a17 17 0 0 1-34 0zM16 24c0-6 3-8 3-14M24 24c0-6 3-8 3-14M32 24c0-5 2-7 2-11M18 41h12"/>',
+  rice: '<path d="M7 25h34a17 17 0 0 1-34 0zM12 25a12 9 0 0 1 24 0M18 41h12M20 19l1 1M27 18l1 1M24 21l1 1"/>',
+  satay: '<path d="M8 40L40 8M14 30l4 4a4 4 0 0 0 5-5l-4-4a4 4 0 0 0-5 5zM24 20l4 4a4 4 0 0 0 5-5l-4-4a4 4 0 0 0-5 5z"/>',
+  burger: '<path d="M8 21a16 11 0 0 1 32 0zM7 27h34M9 33h30a0 0 0 0 1 0 0 6 6 0 0 1-6 6H15a6 6 0 0 1-6-6zM17 15l1 1M24 13l1 1M31 15l1 1"/>',
+  bread: '<path d="M8 22a8 8 0 0 1 8-9h16a8 8 0 0 1 8 9c0 3-2 4-3 5v11H11V27c-1-1-3-2-3-5zM18 20v5M24 19v6M30 20v5"/>',
+  cake: '<path d="M9 40V26a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v14zM9 31c5 4 10-4 15 0s10-4 15 0M24 22v-6M24 12c-2-2 0-4 0-6 2 2 2 4 0 6zM6 40h36"/>',
+  drink: '<path d="M13 15h22l-3 26H16zM11 15h26M30 15l4-9M15 25h18"/>',
+  fish: '<path d="M6 24c6-9 18-11 27-4l8-6v20l-8-6c-9 7-21 5-27-4z"/><circle cx="15" cy="22" r="1.5"/>',
+  pizza: '<path d="M24 42L8 12a32 32 0 0 1 32 0zM11 17a27 27 0 0 1 26 0"/><circle cx="21" cy="24" r="2"/><circle cx="28" cy="21" r="2"/><circle cx="24" cy="31" r="2"/>',
+  fruit: '<path d="M24 14c-8-4-15 2-15 11 0 9 7 16 15 14 8 2 15-5 15-14 0-9-7-15-15-11zM24 14c0-4 2-7 5-8M24 14c-1-3-3-4-6-4"/>',
+  chicken: '<path d="M30 8a11 11 0 0 1 6 19c-4 4-10 3-13 6l-7 7-4-1-1-4 7-7c3-3 2-9 6-13a11 11 0 0 1 6-7zM12 36l-4 4"/>',
+  truck: '<path d="M5 14h22v20H5zM27 21h9l7 7v6H27zM5 34h38"/><circle cx="14" cy="36" r="4"/><circle cx="34" cy="36" r="4"/>',
+  stall: '<path d="M6 20l4-10h28l4 10zM6 20a4.500 4.500 0 0 0 9 0 4.500 4.500 0 0 0 9 0 4.500 4.500 0 0 0 9 0 4.500 4.500 0 0 0 9 0M10 24v16h28V24M10 32h28"/>'
+});
+for (const k in ART) ART[k] = ART[k].replace(/(\d)\.(\d)00/g, '$1.$2');
 const art = (k, cls = '') => `<svg class="art ${cls}" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ART[k] || ART.star}</svg>`;
 const TOPIC = [[/\brun|plog|trail|marathon|\bkm\b/i, 'run'], [/danc|berdansa|salsa|bachata|swing|party night|mixtape|dj\b/i, 'dance'], [/yoga|pilates|wellness|bloom|barre/i, 'yoga'], [/board game|bgtg|gaming/i, 'games'],
   [/workshop|craft|embroider|tatreez|sewing|pottery|paint/i, 'make'], [/speaking|talk|comedy|lecture|intake|expo|seminar/i, 'mic'], [/auction|art\b|gallery|exhibit|musical|theatre/i, 'art'],
@@ -89,7 +105,13 @@ const cover = e => { const k = topic(e), h = hash(e.id);
   return `<div class="mapthumb cover ${PAL[h % PAL.length]} s${h % 3}"><i class="cv-b1"></i><i class="cv-b2"></i><i class="cv-b3"></i>${art(k, 'cv-art')}${e.logo ? `<span class="cv-logo"><img src="${esc(e.logo)}" alt="" loading="lazy"></span>` : ''}<span class="cv-k">${TYPEW[e.type] || 'Event'}</span><span class="cv-v">${esc((e.venue || '').split(',')[0])}</span></div>`; };
 const GART = {eat: 'food', coffee: 'coffee', bars: 'bar', do: 'park', shop: 'shop', care: 'care', learn: 'learn', services: 'tool'};
 const PTOPIC = [[/dance|salsa|music|record|vinyl/i, 'dance'], [/yoga|pilates|gym|fitness/i, 'yoga'], [/gallery|art\b|studio/i, 'art'], [/gaming|board game/i, 'games'], [/workshop|craft|creative/i, 'make'], [/run|trail|court|sport|tennis|pickle|badminton/i, 'run']];
-const ptopic = p => (PTOPIC.find(([r]) => r.test(p.name + ' ' + p.cat)) || [0, GART[p.group] || 'star'])[1];
+const FTOPIC = [[/pizza/i, 'pizza'], [/burger/i, 'burger'], [/sat[ae]y|lok.?lok|yakitori|kebab|skewer/i, 'satay'], [/nasi|rice|biryani|briyani|banana leaf|economy/i, 'rice'],
+  [/mee|mi\b|noodle|laksa|kuey|kway|pan mee|ramen|udon|pho|pasta|wan ?tan|hokkien|bihun|mihun/i, 'noodle'], [/ayam|chicken|wings/i, 'chicken'], [/ikan|fish|seafood|sushi|sashimi|crab|prawn|udang/i, 'fish'],
+  [/roti|bread|bak(e|ery)|bun\b|croissant|sourdough|toast|bagel|pau\b/i, 'bread'], [/cake|kuih|dessert|cendol|ice cream|gelato|ais kacang|waffle|donut|pastr|apam|putu/i, 'cake'],
+  [/durian|fruit|rojak buah|juice|kelapa|coconut/i, 'fruit'], [/teh|tea\b|boba|bubble|smoothie|air balang|drinks?\b|sirap|soya/i, 'drink'], [/food truck|truck/i, 'truck'], [/stall|gerai|warung|pasar|hawker/i, 'stall']];
+const ptopic = p => { const t = p.name + ' ' + p.cat, g = p.group;
+  const f = PTOPIC.find(([r]) => r.test(t)) || (g === 'eat' || g === 'coffee' && !/cafe|coffee|kopi/i.test(t) ? FTOPIC.find(([r]) => r.test(t)) || FTOPIC.find(([r]) => r.test(p.desc || '')) : null);
+  return f ? f[1] : GART[g] || 'star'; };
 const elogo = e => e.logo && e.img ? `<span class="elogo"><img src="${esc(e.logo)}" alt="" loading="lazy" decoding="async"></span>` : '';
 const pic = (e, full) => e.img ? `<div class="mapthumb poster${full ? ' full' : ''}"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : cover(e);
 const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ico ${p.group} ${cls}" style="--c:${COLORS[p.group] || '#1E3A2F'}" aria-hidden="true">${art(ptopic(p))}</div>`;
@@ -632,9 +654,11 @@ function silentLocate() {
 // hovering or focusing a result opens its pin
 document.addEventListener('mouseover', ev => { const r = ev.target.closest('[data-pin]'); if (r && map && markers.has(r.dataset.pin)) markers.get(r.dataset.pin).openPopup(); });
 Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => r.json()), fetch('directory.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : []).catch(() => []),
-  fetch('areas.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null)])
-  .then(([d, dir, ar]) => { const x = ar || {places: [], events: [], also: {}};
+  fetch('areas.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('logos.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({}))])
+  .then(([d, dir, ar, lg]) => { const x = ar || {places: [], events: [], also: {}};
     ALL = {...d, checked: d.places.length, also: x.also || {}, places: d.places.concat(dir, x.places), events: d.events.concat(x.events)};
+    for (const p of ALL.places) { const l = lg[p.id]; if (l) for (const k in l) if (!p[k]) p[k] = l[k]; }
     setArea(ar ? store.get('ttd-area', 'ttdi') : 'ttdi'); route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
