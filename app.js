@@ -1,3 +1,4 @@
+const BUILD = '20261223100024';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -590,3 +591,9 @@ Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => r.json()), fetch(
   .then(([d, dir]) => { D = d; D.checked = d.places.length; D.places = d.places.concat(dir); route(); silentLocate(); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
+
+/* self-update: a home-screen copy can hold on to old files; if the published version differs, reload once from a fresh address */
+fetch('version.json', {cache: 'no-store'}).then(r => r.json()).then(j => {
+  if (!j.v || j.v === BUILD || sessionStorage.getItem('ttd-upd') === j.v) return;
+  sessionStorage.setItem('ttd-upd', j.v); location.replace(location.pathname + '?v=' + j.v + location.hash);
+}).catch(() => {});
