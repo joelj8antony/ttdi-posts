@@ -43,6 +43,7 @@ function mapThumb(ll) {
   return `<div class="mapthumb" role="img" aria-label="Map of the location"><div class="mt-in" style="top:${(50 - 200 * py).toFixed(1)}%">${t(0,0)}${t(1,0)}${t(0,1)}${t(1,1)}</div><i class="mt-pin" style="left:${(px * 100).toFixed(1)}%">${MARK}</i><small>© OpenStreetMap</small></div>`;
 }
 const pic = e => e.img ? `<div class="mapthumb poster"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : mapThumb(e.ll);
+const badge = (p, cls = '') => p.logo ? `<div class="mono logo ${cls}"><img src="${esc(p.logo)}" alt="" loading="lazy" decoding="async"></div>` : `<div class="mono ${p.group} ${cls}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div>`;
 const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 const ico = {
@@ -87,7 +88,7 @@ function placeCard(p) {
   const dist = distTxt(p);
   return `<a class="card has-heart" href="#/p/${p.id}">
     ${heartBtn(p.id)}
-    <div class="row"><div class="mono ${p.group}" aria-hidden="true">${esc(p.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i,'')[0].toUpperCase())}</div>
+    <div class="row">${badge(p)}
       <div><h3>${esc(p.name)}</h3><p class="sub">${esc(p.cat)}</p></div></div>
     ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}
     <div class="foot">
@@ -118,11 +119,12 @@ function home() {
     <div class="kicker">Taman Tun Dr Ismail · ${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</div>
     <h1>What do you feel like doing?</h1>
     <form class="search" data-askhome><label class="skip" for="q">Ask the guide</label>${ico.search}<input id="q" type="search" placeholder="Best nasi lemak near me" autocomplete="off" enterkeyhint="search"></form>
-    <div class="hero-sugg">${SUGG.slice(1, 4).map(t => `<a href="#/ask?q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>
+    <div class="hero-sugg">${SUGG.slice(1, 4).map(t => `<button data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>
   </div></section>
   ${soon.length ? section('This week', "What's on", `<div class="scroller">${soon.slice(0, 8).map(eventCard).join('')}</div>`, ['#/events', `All ${ev.length}`]) : ''}
   ${section('Browse', 'Find a place', `<div class="tiles">${main5.map(g => `<a class="tile ${g}" href="#/places?g=${g}"><b>${GROUPS[g]}</b><span>${counts(g)} places</span></a>`).join('')}<a class="tile all" href="#/map"><b>Near me</b><span>Everything on the map</span></a></div>`)}
   ${top.length ? section('Well reviewed', 'Where residents keep going back', `<div class="grid">${top.map(placeCard).join('')}</div>`, ['#/places', 'All places']) : ''}
+  ${feedback()}
   ${footer()}`;
 }
 
@@ -247,8 +249,10 @@ function savedPage() {
 
 /* ---------- ask ---------- */
 // Where questions are sent so the team can see what people ask. Leave url empty to keep them on this device only.
-const ASK_LOG = {url: '', q: '', intent: '', known: ''};
-let chat = store.get('ttd-chat', []), askQueued = null;
+const SEND = 'https://formsubmit.co/ajax/thingstodottdi@gmail.com';
+const send = (subject, fields) => !SEND ? Promise.resolve(false) : fetch(SEND, {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+  body: JSON.stringify({_subject: subject, _template: 'table', _captcha: 'false', ...fields})}).then(r => r.json()).then(j => String(j.success) === 'true').catch(() => false);
+let chat = store.get('ttd-chat', []);
 const STOP = new Set(('a an the is are was be do does can could i we you me my our your it its of for to in at on and or with some any please where what whats which who how there that this have has get find want need looking look show tell give ' +
   'best top good great nice popular famous recommend recommended favourite favorite near nearby nearest closest around here place places spot spots shop shops ttdi taman tun dr ismail kl now today tonight like feel go going something anything somewhere take bring from shop').split(' '));
 const GROUP_WORDS = {coffee: 'coffee cafe cafes kopi latte', bars: 'bar bars drinks drink', eat: 'eat food makan dinner lunch breakfast brunch supper restaurant restaurants meal',
@@ -268,7 +272,7 @@ function windowOf(q) {
 const inWindow = (e, [a, b]) => e.type === 'recurring' ? [...Array(8).keys()].map(i => addDays(a, i)).filter(x => x <= b).some(x => isWeekly(e, x)) : e.start <= b && e.end >= a;
 const mini = x => x.title
   ? `<a class="mini" href="#/e/${x.id}"><div class="mini-pic">${pic(x)}</div><div><b>${esc(x.title)}</b><span>${esc(whenShort(x))}${x.time && x.type !== 'recurring' ? ' · ' + esc(x.time) : ''}${x.venue ? ' · ' + esc(x.venue) : ''}${x.price ? ' · ' + esc(x.price.slice(0, 40)) : ''}${x.confirmed ? '' : ' · not yet confirmed'}</span></div></a>`
-  : `<a class="mini" href="#/p/${x.id}"><div class="mono ${x.group}" aria-hidden="true">${esc(x.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div><div><b>${esc(x.name)}</b><span>${esc(x.cat)}${x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}${here && x.ll ? ' · ' + kmTxt(km(here, x.ll)) : ''}${x.dir || x.unchecked ? ' · not yet checked' : ''}</span></div></a>`;
+  : `<a class="mini" href="#/p/${x.id}">${badge(x)}<div><b>${esc(x.name)}</b><span>${esc(x.cat)}${x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}${here && x.ll ? ' · ' + kmTxt(km(here, x.ll)) : ''}${x.dir || x.unchecked ? ' · not yet checked' : ''}</span></div></a>`;
 
 function findPlaces(q, ws) {
   const near = /near me|nearby|nearest|closest|around me|near here|dekat/.test(q), best = /\b(best|top|good|great|popular|famous)\b/.test(q);
@@ -337,17 +341,25 @@ function answer(q0) {
   if (named && /\b(open|hours|close|closing|time)\b/.test(q)) return named.hours ? {text: `${named.name}: ${named.hours}. As listed, so check before you head out.`, items: [named], intent: 'hours'}
     : {text: `We have not checked the opening hours for ${named.name} yet.`, items: [named], unknown: true, intent: 'hours-unknown'};
   return plan(q) || findEvents(q, ws) || findPlaces(q, ws) || findEvents(q, ws, true) || {unknown: true, intent: 'unknown',
-    text: ASK_LOG.url ? 'I do not have an answer for that yet. Your question has gone to the team so we can add it.' : 'I do not have an answer for that yet.'};
+    text: 'I do not have an answer for that yet. I have noted the question for the team so we can add it.'};
 }
 function logAsk(q, r) {
-  const rec = {q, intent: r.intent, known: !r.unknown && !r.need, n: (r.items || []).length, at: new Date().toISOString()};
-  const log = store.get('ttd-asklog', []); log.push(rec); store.set('ttd-asklog', log.slice(-200));
-  if (ASK_LOG.url && !r.need) { const f = new URLSearchParams(); f.set(ASK_LOG.q, q); f.set(ASK_LOG.intent, r.intent); f.set(ASK_LOG.known, rec.known ? 'yes' : 'no');
-    fetch(ASK_LOG.url, {method: 'POST', mode: 'no-cors', body: f}).catch(() => {}); }
+  if (r.need) return;
+  const log = store.get('ttd-asklog', []); log.push({q, intent: r.intent, known: !r.unknown, n: (r.items || []).length, at: new Date().toISOString()}); store.set('ttd-asklog', log.slice(-200));
 }
+function flushLog() {
+  const log = store.get('ttd-asklog', []), fresh = log.filter(x => !x.sent); if (!fresh.length || !SEND) return;
+  if (flushLog.busy) return; flushLog.busy = true; const ids = new Set(fresh.map(x => x.at));
+  send(`Ask log: ${fresh.length} question${fresh.length > 1 ? 's' : ''}${fresh.some(x => !x.known) ? ' (some unanswered)' : ''}`,
+    {questions: fresh.map(x => `${x.known ? 'answered' : 'UNANSWERED'} | ${x.intent} | ${x.q}`).join('\n'), unanswered: fresh.filter(x => !x.known).map(x => x.q).join('\n') || 'none', screen: innerWidth < 900 ? 'phone' : 'desktop', when: new Date().toISOString()})
+    .then(ok => { flushLog.busy = false; if (!ok) return; const l = store.get('ttd-asklog', []); l.forEach(x => { if (ids.has(x.at)) x.sent = 1; }); store.set('ttd-asklog', l); });
+}
+const chatbox = $('#chatbox');
+function openChat() { if (!chatbox.hidden) return; chatbox.hidden = false; $('#fab').hidden = true; drawChat(); if (innerWidth >= 900) $('#aq').focus(); }
+function closeChat() { chatbox.hidden = true; $('#fab').hidden = false; flushLog(); }
 function ask(q, retry) {
   q = String(q).slice(0, 200).trim(); if (!q) return;
-  if (main.dataset.page !== 'ask') { askQueued = q; location.hash = '#/ask'; return; }
+  openChat();
   const r = answer(q);
   if (!retry) chat.push({me: q});
   chat.push(r.need ? {bot: 'Share your location and I will sort by distance.', loc: q}
@@ -356,33 +368,42 @@ function ask(q, retry) {
 }
 const byId = id => D.events.find(e => e.id === id) || D.places.find(p => p.id === id);
 function drawChat(scroll) {
-  const c = $('#chat'); if (!c) return;
+  const c = $('#chat');
   c.innerHTML = chat.map(m => m.me ? `<div class="msg me">${esc(m.me)}</div>`
     : `<div class="msg bot"><p>${esc(m.bot).replace(/\n/g, '<br>')}</p>${(m.ids || []).map(byId).filter(Boolean).map(mini).join('')}
       ${m.loc ? `<button class="btn sm" data-askloc="${esc(m.loc)}">${ico.near}Use my location</button>` : ''}
       ${m.more ? `<a class="more" href="${esc(m.more[0])}">${esc(m.more[1])}</a>` : ''}
-      ${m.note ? `<small>${esc(m.note)}</small>` : ''}
-      ${m.unknown ? `<small>${ASK_LOG.url ? '' : 'Tell us what you were looking for: message '}<a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a>${ASK_LOG.url ? ' can also help on Instagram.' : ' on Instagram and we will add it.'}</small>` : ''}</div>`).join('');
-  $('#asksugg').hidden = chat.length > 0; $('[data-askclear]').hidden = !chat.length;
-  if (scroll) { const last = c.querySelector('.msg.me:last-of-type') || c.lastElementChild; if (last) last.scrollIntoView({block: 'start', behavior: 'smooth'}); }
+      ${m.note ? `<small>${esc(m.note)}</small>` : ''}</div>`).join('');
+  const sg = $('#asksugg'); sg.innerHTML = SUGG.map(t => `<button class="fchip" data-ask="${esc(t)}">${esc(t)}</button>`).join(''); sg.hidden = chat.length > 0;
+  $('.cb-intro').hidden = chat.length > 0;
+  const body = $('.cb-body');
+  if (scroll) { const me = c.querySelectorAll('.msg.me'), last = me[me.length - 1]; body.scrollTo({top: last ? last.offsetTop - 8 : body.scrollHeight, behavior: 'smooth'}); } else body.scrollTop = body.scrollHeight;
 }
-function askPage() {
-  return `<div class="wrap ask"><div class="page-head"><div class="kicker">Ask</div><h1>What do you feel like?</h1>
-    <p>Ask the way you would ask a neighbour. Answers come only from places and events in this guide.${ASK_LOG.url ? ' Questions are shared with the team, without your name, so we can improve it.' : ''}</p></div>
-    <div id="asksugg" class="sugg">${SUGG.map(t => `<button class="fchip" data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <div id="chat" class="chat" aria-live="polite"></div>
-    <form class="askbar" data-askform><label class="skip" for="aq">Your question</label><input id="aq" type="text" placeholder="Ask about food, places or what's on" autocomplete="off" enterkeyhint="send" maxlength="200"><button class="btn" aria-label="Ask">Ask</button></form>
-    <button class="linkbtn" data-askclear hidden>Clear this chat</button>
-  </div>`;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) $('[data-mic]').hidden = false;
+function listen(btn) {
+  const r = new SR(); r.lang = 'en-MY'; r.interimResults = false; btn.classList.add('on'); toast('Listening…');
+  r.onresult = e => { const t = e.results[0][0].transcript; if (t) ask(t); };
+  r.onerror = () => toast('Could not hear that. Try typing it.'); r.onend = () => btn.classList.remove('on'); r.start();
 }
-function askReady() { drawChat(); if (askQueued) { const q = askQueued; askQueued = null; if (history.replaceState) history.replaceState(null, '', '#/ask'); base = '#/ask'; ask(q); } }
+function sendFeedback(f) {
+  const t = $('textarea', f).value.trim(), c = $('#fbc', f).value.trim(), b = $('button', f); if (!t) return;
+  b.disabled = true; b.textContent = 'Sending…';
+  send('App feedback', {feedback: t, contact: c || 'not given', page: location.href, screen: innerWidth < 900 ? 'phone' : 'desktop', when: new Date().toISOString()}).then(ok => {
+    if (ok) f.innerHTML = '<p class="fb-done">Thank you. Your feedback has gone to the team.</p>';
+    else { b.disabled = false; b.textContent = 'Send feedback'; toast('That did not send. Please try again, or message @ttd.ttdi on Instagram.'); } });
+}
+const feedback = () => `<section class="sec"><div class="wrap"><div class="fbbox"><div class="kicker">Feedback</div><h2>What should we fix or add?</h2>
+  <form data-fb><label class="skip" for="fbt">Your feedback</label><textarea id="fbt" required maxlength="1500" rows="4" placeholder="A place we missed, something that is wrong, an idea…"></textarea>
+  <label class="skip" for="fbc">Contact (optional)</label><input id="fbc" type="text" maxlength="120" placeholder="Email or Instagram, only if you want a reply (optional)">
+  <button class="btn">Send feedback</button><p class="fine">Goes to the Things To Do team by email.</p></form></div></div></section>`;
 
 /* ---------- detail sheets ---------- */
 const fact = (k, v, small) => v ? `<div><dt>${k}</dt><dd>${v}${small ? `<small>${small}</small>` : ''}</dd></div>` : '';
 function placeSheet(p) {
   const evs = D.events.filter(e => e.place === p.id && live(e)), dist = distTxt(p);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
-    <div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
+    ${p.logo ? badge(p, 'big') : ''}<div class="kicker">${esc(p.cat)}${p.new ? ' · New' : ''}</div><h2 id="sheet-title">${esc(p.name)}</h2>
     ${p.desc ? `<p class="lead">${esc(p.desc)}</p>` : ''}
     ${p.unchecked ? `<div class="warnbox">We have not re-checked this one recently. Confirm it is open before you head out.</div>` : ''}
     ${p.dir ? `<div class="warnbox">Directory listing from OpenStreetMap. We have not visited or checked this one yet, so confirm it is open before you head out.</div>` : ''}
@@ -397,6 +418,7 @@ function placeSheet(p) {
     ${p.ll ? `<a class="piclink" href="${gmaps(p)}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${mapThumb(p.ll)}</a>` : ''}
     ${goBtns(p)}
     <div class="actions">
+      ${p.menu ? `<a class="btn" href="${esc(p.menu)}" target="_blank" rel="noopener">${ico.ext}See the menu</a>` : ''}
       <button class="btn ghost" data-save="${p.id}" aria-pressed="${saved.has(p.id)}">${ico.heart}<span>${saved.has(p.id) ? 'Saved' : 'Save'}</span></button>
       <button class="btn ghost" data-share="${esc(p.name)}">${ico.share}Share</button>
     </div>
@@ -452,23 +474,22 @@ function route() {
   }
   const wasOpen = !sheet.hidden;
   sheet.hidden = true; document.body.style.overflow = '';
-  const page = ['events', 'places', 'map', 'saved', 'ask'].includes(parts[0]) ? parts[0] : 'home';
+  const page = ['events', 'places', 'map', 'saved'].includes(parts[0]) ? parts[0] : 'home';
   if (q.get('t')) F.eType = q.get('t');
   if (q.get('g')) F.pGroup = q.get('g');
   if (q.has('q') && page === 'places') F.q = q.get('q');
   base = h;
-  if (page === 'ask' && q.get('q')) askQueued = q.get('q');
+  if (parts[0] === 'ask') { history.replaceState(null, '', '#/'); const aq = q.get('q'); setTimeout(() => aq ? ask(aq) : openChat(), 0); }
   if (wasOpen && main.dataset.page === page) { if (page === 'saved') render(page); if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll: true}); return; }
-  render(page); if (page !== 'ask') window.scrollTo(0, 0);
+  render(page); window.scrollTo(0, 0);
 }
 function render(page) {
   if (map) { map.remove(); map = null; }
   main.dataset.page = page;
-  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage, ask: askPage}[page]();
+  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage}[page]();
   document.title = {home: 'Things To Do', events: "What's on · Things To Do", places: 'Places · Things To Do', map: 'Map · Things To Do', saved: 'Saved · Things To Do', ask: 'Ask · Things To Do'}[page];
   document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'places') $('#psort').value = F.pSort;
-  if (page === 'ask') askReady();
   if (page === 'map') { $('#mradius').value = String(F.mRadius); drawMap(); }
 }
 const closeSheet = () => { if (history.length > 1 && base !== location.hash) location.hash = base; else location.hash = '#/'; };
@@ -481,14 +502,18 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],.mini,[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
+  if (t.classList.contains('mini')) { closeChat(); return; }
   const d = t.dataset;
   if ('save' in d) { ev.preventDefault(); ev.stopPropagation(); saved.has(d.save) ? saved.delete(d.save) : saved.add(d.save); store.set('ttd-saved', [...saved]); refreshHearts(); toast(saved.has(d.save) ? 'Saved' : 'Removed'); }
   else if ('close' in d) closeSheet();
   else if ('ask' in d) ask(d.ask);
   else if ('askloc' in d) locate(() => ask(d.askloc, true));
-  else if ('askclear' in d) { chat.length = 0; store.set('ttd-chat', []); render('ask'); }
+  else if ('askclear' in d) { flushLog(); chat.length = 0; store.set('ttd-chat', []); drawChat(); toast('New chat'); }
+  else if ('chatopen' in d) openChat();
+  else if ('chatclose' in d) closeChat();
+  else if ('mic' in d) listen(t);
   else if ('etype' in d) { F.eType = d.etype; render('events'); }
   else if ('econf' in d) { F.eConfirmed = !F.eConfirmed; render('events'); }
   else if ('pgroup' in d) { F.pGroup = d.pgroup; render('places'); }
@@ -499,14 +524,16 @@ document.addEventListener('click', ev => {
     navigator.share ? navigator.share(data).catch(() => {}) : navigator.clipboard?.writeText(location.href).then(() => toast('Link copied')); }
 });
 document.addEventListener('submit', ev => { const f = ev.target.closest('form'); if (!f) return; ev.preventDefault();
-  if ('askhome' in f.dataset) { const v = $('input', f).value.trim(); location.hash = v ? '#/ask?q=' + encodeURIComponent(v) : '#/ask'; }
+  if ('askhome' in f.dataset) { const i = $('input', f), v = i.value.trim(); i.value = ''; i.blur(); v ? ask(v) : openChat(); }
+  else if ('fb' in f.dataset) sendFeedback(f);
   else if ('askform' in f.dataset) { const i = $('input', f), v = i.value.trim(); if (v) { i.value = ''; ask(v); } }
   else if ('search' in f.dataset) { F.q = $('input', f).value; F.pGroup = 'all'; location.hash = '#/places'; } else $('input', f).blur(); });
 document.addEventListener('input', ev => { if (ev.target.id === 'pq') { F.q = ev.target.value; $('#plist').innerHTML = placeList(); }
   if (ev.target.id === 'mq') { F.mq = ev.target.value; refreshNear(true); } });
 document.addEventListener('change', ev => { if (ev.target.id === 'mradius') { F.mRadius = +ev.target.value; refreshNear(true); }
   if (ev.target.id === 'psort') { F.pSort = ev.target.value; if (F.pSort === 'near' && !here) locate(() => render('places')); $('#plist').innerHTML = placeList(); } });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
+document.addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; if (!sheet.hidden) closeSheet(); else if (!chatbox.hidden) closeChat(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushLog(); });
 window.addEventListener('hashchange', route);
 
 function gotLocation() {
