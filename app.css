@@ -264,6 +264,6 @@ p{margin:0}
 .fbbox .btn{align-self:flex-start}
 .fbbox .fine{font-size:12.5px;color:var(--muted)}
 .fb-done{font-size:16px;color:var(--green);font-weight:600}
-.mono.logo{background:#fff;border:1px solid var(--line);overflow:hidden;padding:0}
+.mono.logo{background:#fff;border:1px solid var(--line);overflow:hidden;padding:0;border-radius:12px;width:54px;height:54px}
 .mono.logo img{width:100%;height:100%;object-fit:contain;display:block}
 .mono.big{width:72px;height:72px;border-radius:18px;margin-bottom:14px}
