@@ -1,7 +1,7 @@
 {
-  "name": "Things To Do – TTDI",
-  "short_name": "TTD TTDI",
-  "description": "A free guide to Eat, Drink, Do & Discover in TTDI.",
+  "name": "Things To Do",
+  "short_name": "Things To Do",
+  "description": "A free guide to what's on and where to go near you.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

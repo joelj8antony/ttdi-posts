@@ -1,4 +1,4 @@
-/* Things To Do – TTDI. Static app: data.json is built from the team sheet by build/build_data.py */
+/* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -30,6 +30,19 @@ const km = (a, b) => { const R = 6371, t = x => x * Math.PI / 180, dLa = t(b[0]-
 const distTxt = p => { if (!p.ll || !here) return ''; const k = km(here, p.ll); return k < 1 ? `${Math.round(k*100)*10} m` : `${k.toFixed(1)} km`; };
 const score = p => p.rating ? p.rating * Math.log10((p.reviews || 1) + 10) : 0;
 const mapsUrl = p => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.name} ${p.address || ''} Taman Tun Dr Ismail Kuala Lumpur`);
+const MARK = '<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 45S9 31.5 9 20a15 15 0 0 1 30 0c0 11.5-15 25-15 25z" fill="currentColor"/><path d="m17 20.5 5 5 9.5-10" fill="none" stroke="var(--mark-tick,#F3EEE3)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const goQ = x => x.title ? `${x.venue || x.title}, Malaysia` : `${x.name}, ${x.address || ''} ${x.dir || x.address ? '' : 'Taman Tun Dr Ismail'} Kuala Lumpur`;
+const gmaps = x => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(goQ(x));
+const waze = x => 'https://waze.com/ul?q=' + encodeURIComponent(goQ(x)) + '&navigate=yes';
+const goBtns = x => `<div class="go"><div class="kicker">Get there</div><div class="go-row"><a class="btn" href="${gmaps(x)}" target="_blank" rel="noopener">${ico.pin}Google Maps</a><a class="btn" href="${waze(x)}" target="_blank" rel="noopener">${ico.near}Waze</a></div></div>`;
+function mapThumb(ll) {
+  if (!ll) return `<div class="mapthumb none" aria-hidden="true">${MARK}</div>`;
+  const z = 16, n = 2 ** z, r = ll[0] * Math.PI / 180, x = (ll[1] + 180) / 360 * n, y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+  const fx = x % 1, fy = y % 1, x0 = Math.floor(x) - (fx < .5 ? 1 : 0), y0 = Math.floor(y) - (fy < .5 ? 1 : 0), px = (x - x0) / 2, py = (y - y0) / 2;
+  const t = (a, b) => `<img src="https://tile.openstreetmap.org/${z}/${x0 + a}/${y0 + b}.png" alt="" loading="lazy" decoding="async">`;
+  return `<div class="mapthumb" role="img" aria-label="Map of the location"><div class="mt-in" style="top:${(50 - 200 * py).toFixed(1)}%">${t(0,0)}${t(1,0)}${t(0,1)}${t(1,1)}</div><i class="mt-pin" style="left:${(px * 100).toFixed(1)}%">${MARK}</i><small>© OpenStreetMap</small></div>`;
+}
+const pic = e => e.img ? `<div class="mapthumb poster"><img src="${esc(e.img)}" alt="Organiser's poster for ${esc(e.title)}" loading="lazy" decoding="async"></div>` : mapThumb(e.ll);
 const place = id => D.places.find(p => p.id === id), event = id => D.events.find(e => e.id === id);
 const toast = t => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 1800); };
 const ico = {
@@ -59,15 +72,15 @@ function whenShort(e) {
 }
 function eventCard(e) {
   const where = e.km ? `${e.km} km from TTDI` : 'In TTDI';
-  return `<a class="card has-heart" href="#/e/${e.id}">
+  return `<a class="card ecard has-heart" href="#/e/${e.id}">
+    <div class="pic">${pic(e)}${dateBlock(e)}</div>
     ${heartBtn(e.id)}
-    <div class="row">${dateBlock(e)}<div><h3>${esc(e.title)}</h3></div></div>
+    <h3>${esc(e.title)}</h3>
     <p class="sub">${esc(whenShort(e))}${e.time && e.type !== 'recurring' ? ' · ' + esc(e.time) : ''}${e.venue ? '<br>' + esc(e.venue) : ''}</p>
     <div class="foot">
-      ${e.type === 'menu' ? '<span class="chip">Festive menu</span>' : ''}
       <span class="chip">${where}</span>
-      ${e.price ? `<span class="chip">${esc(e.price.length > 26 ? e.price.slice(0, 24) + '…' : e.price)}</span>` : ''}
-      ${e.confirmed ? '<span class="chip ok">Confirmed</span>' : '<span class="chip warn">Not yet confirmed</span>'}
+      ${e.price ? `<span class="chip">${esc(e.price.length > 22 ? e.price.slice(0, 20) + '…' : e.price)}</span>` : ''}
+      ${e.confirmed ? '' : '<span class="chip warn">Not yet confirmed</span>'}
     </div></a>`;
 }
 function placeCard(p) {
@@ -87,38 +100,29 @@ function placeCard(p) {
 }
 const section = (kicker, title, body, more) => `<section class="sec"><div class="wrap"><div class="sec-head"><div><div class="kicker">${kicker}</div><h2>${title}</h2></div>${more ? `<a class="more" href="${more[0]}">${more[1]}</a>` : ''}</div>${body}</div></section>`;
 const footer = () => `<footer class="footer"><div class="wrap">
-  <img src="assets/ttdi-lockup-ivory-transparent.svg" alt="Things To Do – TTDI" width="163" height="56">
-  <p>A free guide to Eat, Drink, Do &amp; Discover in TTDI.</p>
+  <div class="brand foot-brand">${MARK}<span class="wordmark">Things to do<i>.</i></span></div>
+  <p>A free guide to what's on and where to go near you. Now covering Taman Tun Dr Ismail.</p>
   <p>Run a place or an event in Taman Tun, or spotted something out of date? Message <a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a> on Instagram.</p>
   <p class="fine">Details come from public sources and organisers' own pages, with the date each was last checked. Hours, prices and dates change: check before you head out. Map data © OpenStreetMap contributors. Guide updated ${nice(D.built)} ${D.built.slice(0,4)}.</p>
 </div></footer>`;
 
 /* ---------- pages ---------- */
+const SUGG = ['Best nasi lemak near me', 'Plan a date under RM100', "What's on tonight?", 'Something free this weekend', 'Where to take the kids', 'Quiet cafe to work from'];
 function home() {
-  const ev = D.events.filter(live), dated = ev.filter(e => e.type !== 'recurring');
-  const wk = addDays(TODAY, 7);
-  const soon = dated.filter(e => e.start <= wk && e.type !== 'menu' && e.type !== 'nye').sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || a.start.localeCompare(b.start));
-  const nye = dated.filter(e => e.type === 'nye'), menus = dated.filter(e => e.type === 'menu'), rec = ev.filter(e => e.type === 'recurring');
-  const later = dated.filter(e => e.start > wk && e.type === 'event');
-  const top = [...D.places].filter(p => p.rating).sort((a, b) => score(b) - score(a)).slice(0, 9);
-  const fresh = D.places.filter(p => p.new).slice(0, 9);
-  const d = d8(TODAY);
+  const ev = D.events.filter(live), wk = addDays(TODAY, 7);
+  const soon = ev.filter(e => e.type !== 'recurring' && e.start <= wk && e.type !== 'menu').sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || a.start.localeCompare(b.start));
+  const top = D.places.filter(p => p.rating).sort((a, b) => score(b) - score(a)).slice(0, 6);
+  const d = d8(TODAY), main5 = ['eat', 'coffee', 'bars', 'do', 'shop'];
   const counts = g => D.places.filter(p => p.group === g).length;
   return `<section class="hero"><div class="wrap">
     <div class="kicker">Taman Tun Dr Ismail · ${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</div>
-    <h1>What's on, and where to go.</h1>
-    <p class="lede">A free guide to Eat, Drink, Do &amp; Discover in TTDI, kept by neighbours and checked against each organiser's own page.</p>
-    <form class="search" role="search" data-search><label class="skip" for="q">Search</label>${ico.search}<input id="q" type="search" placeholder="Search nasi lemak, coffee, pickleball…" autocomplete="off" enterkeyhint="search"></form>
-    <div class="hero-stats"><div><b>${D.places.length}</b>places</div><div><b>${ev.length}</b>things on</div><div><b>${rec.length}</b>every week</div></div>
+    <h1>What do you feel like doing?</h1>
+    <form class="search" data-askhome><label class="skip" for="q">Ask the guide</label>${ico.search}<input id="q" type="search" placeholder="Best nasi lemak near me" autocomplete="off" enterkeyhint="search"></form>
+    <div class="hero-sugg">${SUGG.slice(1, 4).map(t => `<a href="#/ask?q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>
   </div></section>
-  ${soon.length ? section('This week', 'On now and coming up', `<div class="scroller">${soon.slice(0, 10).map(eventCard).join('')}</div>`, ['#/events', 'All events']) : ''}
-  ${nye.length ? `<section class="band"><div class="wrap"><div class="sec-head"><div><div class="kicker">Thursday 31 December</div><h2>Counting down to ${+TODAY.slice(0,4) + (TODAY.slice(5,7) === '12' ? 1 : 0)}</h2></div><a class="more" href="#/events?t=nye">See all</a></div><div class="scroller">${nye.map(eventCard).join('')}</div></div></section>` : ''}
-  ${menus.length ? section('At the table', 'Festive menus in TTDI', `<div class="scroller">${menus.map(eventCard).join('')}</div>`, ['#/events?t=menu', 'All menus']) : ''}
-  ${section('Browse', 'Find a place', `<div class="tiles">${Object.entries(GROUPS).map(([g, n]) => `<a class="tile ${g}" href="#/places?g=${g}"><b>${n}</b><span>${counts(g)} places</span></a>`).join('')}</div>`)}
+  ${soon.length ? section('This week', "What's on", `<div class="scroller">${soon.slice(0, 8).map(eventCard).join('')}</div>`, ['#/events', `All ${ev.length}`]) : ''}
+  ${section('Browse', 'Find a place', `<div class="tiles">${main5.map(g => `<a class="tile ${g}" href="#/places?g=${g}"><b>${GROUPS[g]}</b><span>${counts(g)} places</span></a>`).join('')}<a class="tile all" href="#/map"><b>Near me</b><span>Everything on the map</span></a></div>`)}
   ${top.length ? section('Well reviewed', 'Where residents keep going back', `<div class="grid">${top.map(placeCard).join('')}</div>`, ['#/places', 'All places']) : ''}
-  ${rec.length ? `<section class="band green"><div class="wrap"><div class="sec-head"><div><div class="kicker">Standing dates</div><h2>Every week in TTDI</h2></div><a class="more" href="#/events?t=recurring">See all</a></div><div class="scroller">${rec.map(eventCard).join('')}</div></div></section>` : ''}
-  ${fresh.length ? section('Recently opened', 'New in the neighbourhood', `<div class="grid">${fresh.map(placeCard).join('')}</div>`, ['#/places', 'All places']) : ''}
-  ${later.length ? section('Later on', 'In the diary', `<div class="grid">${later.map(eventCard).join('')}</div>`) : ''}
   ${footer()}`;
 }
 
@@ -241,6 +245,138 @@ function savedPage() {
   </div>${footer()}`;
 }
 
+/* ---------- ask ---------- */
+// Where questions are sent so the team can see what people ask. Leave url empty to keep them on this device only.
+const ASK_LOG = {url: '', q: '', intent: '', known: ''};
+let chat = store.get('ttd-chat', []), askQueued = null;
+const STOP = new Set(('a an the is are was be do does can could i we you me my our your it its of for to in at on and or with some any please where what whats which who how there that this have has get find want need looking look show tell give ' +
+  'best top good great nice popular famous recommend recommended favourite favorite near nearby nearest closest around here place places spot spots shop shops ttdi taman tun dr ismail kl now today tonight like feel go going something anything somewhere take bring from shop').split(' '));
+const GROUP_WORDS = {coffee: 'coffee cafe cafes kopi latte', bars: 'bar bars drinks drink', eat: 'eat food makan dinner lunch breakfast brunch supper restaurant restaurants meal',
+  do: 'kids kid children family activity activities', shop: 'shopping'};
+const KIDS = /\b(kids?|child|children|family|families|toddler)\b/;
+const groupOf = w => Object.keys(GROUP_WORDS).find(g => GROUP_WORDS[g].split(' ').includes(w));
+const words = q => q.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ').trim().split(' ').filter(Boolean);
+const priceOf = e => !e.price ? null : /^free|free entry|free admission/i.test(e.price) ? 0 : (m => m ? +m[1] : null)(/RM\s*(\d+)/i.exec(e.price));
+const isWeekly = (e, day) => e.type === 'recurring' && new RegExp(DOW[d8(day).getDay()].slice(0, 3), 'i').test(e.when + ' ' + (e.time || ''));
+function windowOf(q) {
+  const dow = d8(TODAY).getDay();
+  if (/\btomorrow\b/.test(q)) { const t = addDays(TODAY, 1); return [t, t, 'tomorrow']; }
+  if (/\b(tonight|today|now)\b/.test(q)) return [TODAY, TODAY, 'today'];
+  if (/weekend/.test(q)) { const sat = dow === 0 ? TODAY : addDays(TODAY, 6 - dow), sun = dow === 0 ? TODAY : addDays(sat, 1); return [dow === 6 ? TODAY : sat, sun, 'this weekend']; }
+  return [TODAY, addDays(TODAY, 7), 'in the next week'];
+}
+const inWindow = (e, [a, b]) => e.type === 'recurring' ? [...Array(8).keys()].map(i => addDays(a, i)).filter(x => x <= b).some(x => isWeekly(e, x)) : e.start <= b && e.end >= a;
+const mini = x => x.title
+  ? `<a class="mini" href="#/e/${x.id}"><div class="mini-pic">${pic(x)}</div><div><b>${esc(x.title)}</b><span>${esc(whenShort(x))}${x.time && x.type !== 'recurring' ? ' · ' + esc(x.time) : ''}${x.venue ? ' · ' + esc(x.venue) : ''}${x.price ? ' · ' + esc(x.price.slice(0, 40)) : ''}${x.confirmed ? '' : ' · not yet confirmed'}</span></div></a>`
+  : `<a class="mini" href="#/p/${x.id}"><div class="mono ${x.group}" aria-hidden="true">${esc(x.name.replace(/^(the|restoran|kedai kopi|cafe)\s+/i, '')[0].toUpperCase())}</div><div><b>${esc(x.name)}</b><span>${esc(x.cat)}${x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}${here && x.ll ? ' · ' + kmTxt(km(here, x.ll)) : ''}${x.dir || x.unchecked ? ' · not yet checked' : ''}</span></div></a>`;
+
+function findPlaces(q, ws) {
+  const near = /near me|nearby|nearest|closest|around me|near here|dekat/.test(q), best = /\b(best|top|good|great|popular|famous)\b/.test(q);
+  const groups = [...new Set(ws.map(groupOf).filter(Boolean))], toks = ws.filter(w => !STOP.has(w) && !groupOf(w) && w.length > 1);
+  if (!toks.length && !groups.length) return null;
+  const hay = p => [p.name.toLowerCase(), (p.cat || '').toLowerCase(), ((p.desc || '') + ' ' + (p.tip || '')).toLowerCase()];
+  const scoreOf = p => { const [n, c, d] = hay(p); let s = 0, hit = 0;
+    for (const t of toks) { const v = n.includes(t) ? 3 : c.includes(t) ? 2 : d.includes(t) ? 1 : 0; s += v; if (v) hit++; }
+    return {s, hit}; };
+  let pool = D.places.map(p => ({p, ...scoreOf(p)}));
+  let partial = false;
+  if (toks.length) { let all = pool.filter(x => x.hit === toks.length); if (!all.length) { all = pool.filter(x => x.hit); partial = all.length > 0 && toks.length > 1; } pool = all;
+    if (groups.length && pool.some(x => groups.includes(x.p.group))) pool = pool.filter(x => groups.includes(x.p.group)); }
+  else if (KIDS.test(q)) { const k = pool.filter(x => /kid|child|famil|playground|park\b|play/i.test(hay(x.p).join(' '))); pool = k.length ? k : pool.filter(x => x.p.group === 'do'); }
+  else pool = pool.filter(x => groups.includes(x.p.group));
+  if (!pool.length) return null;
+  if (near && !here) return {need: true};
+  const dist = x => x.p.ll && here ? km(here, x.p.ll) : 99;
+  const tier = x => (x.s >= 2 * Math.max(toks.length, 1) ? 0 : 1);
+  pool.sort((a, b) => b.hit - a.hit || (a.p.dir ? 1 : 0) - (b.p.dir ? 1 : 0) || tier(a) - tier(b) || (near ? dist(a) - dist(b) : 0) || b.s - a.s || score(b.p) - score(a.p));
+  const list = pool.slice(0, 5).map(x => x.p), rated = list.some(p => p.rating), what = toks.join(' ') || (KIDS.test(q) ? 'children and families' : GROUPS[groups[0]].toLowerCase());
+  let text = near ? `Closest to you for ${what}:` : best && rated ? `For ${what}, these are the ones we list, best reviewed first:` : `Here is what we list for ${what}:`;
+  if (best && !rated) text += ' We have not ranked these yet, so this is not a best-of list.';
+  if (partial) text += ' Nothing matched every word, so these are the closest matches.';
+  return {text, items: list, more: pool.length > 5 ? ['#/places?q=' + encodeURIComponent(toks.join(' ')), `See all ${pool.length}`] : null, intent: near ? 'places-near' : 'places'};
+}
+function findEvents(q, ws, force) {
+  const timey = /whats on|what is on|happening|\bevents?\b|tonight|today|tomorrow|weekend|this week|christmas|xmas|new year|nye|countdown/.test(q.replace(/['’]/g, ''));
+  if (!timey && !force) return null;
+  const win = windowOf(q), free = /\bfree\b/.test(q), kids = /\b(kids?|child|children|family|families)\b/.test(q);
+  const skip = new Set('whats on happening event events tonight today tomorrow weekend week this free kids kid child children family families things do take bring'.split(' '));
+  const toks = ws.filter(w => !STOP.has(w) && !skip.has(w) && w.length > 2);
+  let list = D.events.filter(live).filter(e => inWindow(e, win));
+  if (free) list = list.filter(e => priceOf(e) === 0);
+  if (kids) list = list.filter(e => /kid|child|famil|santa|all ages/i.test(e.title + ' ' + (e.who || '') + ' ' + (e.details || []).join(' ')));
+  if (toks.length) { const m = list.filter(e => toks.some(t => (e.title + ' ' + e.venue + ' ' + (e.details || []).join(' ')).toLowerCase().includes(t))); if (m.length) list = m; else if (!timey) return null; }
+  if (!list.length) return timey ? {text: `We have nothing listed ${free ? 'that is free ' : ''}${kids ? 'for children ' : ''}${win[2]}. Try the full list.`, more: ['#/events', "All of what's on"], intent: 'events-none'} : null;
+  list.sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || (a.start || '').localeCompare(b.start || ''));
+  return {text: `${free ? 'Free' : kids ? 'For the children' : 'On'} ${win[2]}, nearest to TTDI first:`, items: list.slice(0, 5), more: list.length > 5 ? ['#/events', `See all ${list.length}`] : null, intent: 'events'};
+}
+function plan(q) {
+  const m = /(?:rm|myr)\s*(\d{2,5})|(\d{2,5})\s*(?:ringgit|rm|bucks)/.exec(q), budget = m ? +(m[1] || m[2]) : null;
+  const wants = /\b(plan|date|itinerary|day out|night out|evening out|customi[sz]e|budget|outing)\b/.test(q);
+  if (!wants || (!budget && !/\b(plan|date|itinerary|outing|day out|night out)\b/.test(q))) return null;
+  const two = !/\b(solo|alone|myself|just me)\b/.test(q), n = two ? 2 : 1, win = windowOf(q);
+  const dull = /\b(run|running|trail|lsd|time trial|intake|public speaking|kids|auction|viewing|cookies)\b/i;
+  const cands = D.events.filter(live).filter(e => e.type !== 'menu' && e.type !== 'recurring' && !dull.test(e.title) && inWindow(e, win)).map(e => ({e, c: priceOf(e)})).filter(x => x.c === null || budget === null || x.c * n <= budget)
+    .sort((a, b) => (a.e.km || 0) - (b.e.km || 0) || (a.c === null ? 1 : 0) - (b.c === null ? 1 : 0) || (b.e.confirmed ? 1 : 0) - (a.e.confirmed ? 1 : 0) || (a.e.start || '').localeCompare(b.e.start || ''));
+  const pickEv = cands[0], spent = pickEv ? (pickEv.c || 0) * n : 0, left = budget === null ? null : budget - spent;
+  const light = left !== null && left < 30 * n, grp = light ? 'coffee' : 'eat';
+  const from = pickEv && pickEv.e.ll || D.centre, rated = D.places.filter(p => p.group === grp && p.rating && p.ll && !p.dir && !p.unchecked).sort((a, b) => score(b) - score(a)).slice(0, 10)
+    .sort((a, b) => km(from, a.ll) - km(from, b.ll));
+  const food = rated[0], walk = D.places.find(p => p.group === 'do' && /park|rimba|kiara/i.test(p.name + p.cat) && !p.dir);
+  const items = [], lines = [`A plan for ${two ? 'two' : 'one'}${budget ? ` on RM${budget}` : ''}${win[2] === 'in the next week' ? '' : ', ' + win[2]}:`];
+  if (pickEv) { items.push(pickEv.e); lines.push(`1. ${pickEv.e.title}. ${whenShort(pickEv.e)} at ${pickEv.e.venue}. ${pickEv.c ? `RM${pickEv.c} each as listed, so about RM${spent}${two ? ' for two' : ''}.` : pickEv.c === 0 ? 'Free.' : 'No price is listed, so check the event page.'}${pickEv.e.confirmed ? '' : ' Not yet confirmed with the organiser, so check the event page.'}`); }
+  else if (walk) { items.push(walk); lines.push(`1. ${walk.name}. Free. We found no priced event that fits ${win[2]}.`); }
+  if (food) { items.push(food); lines.push(`${items.length}. ${light ? 'Coffee or dessert' : 'A meal'} at ${food.name}. We have not checked menu prices, so look at the menu first.${left !== null ? (pickEv && pickEv.c === null ? ` That leaves RM${left} less whatever the first stop costs.` : ` You would have about RM${left} left for it.`) : ''}`); }
+  if (!items.length) return null;
+  return {text: lines.join('\n'), items, intent: 'plan', note: 'Prices are as listed by the organiser and can change.'};
+}
+function answer(q0) {
+  const q = q0.toLowerCase().trim(), ws = words(q);
+  if (/^(hi|hello|hey|helo|hai|yo|salam|assalamualaikum)\b/.test(q) && ws.length < 4 || /\b(help|what can you do)\b/.test(q))
+    return {text: 'Ask the way you would ask a neighbour. For example: "best nasi lemak near me", "what\'s on this weekend", or "plan a date under RM100".', intent: 'help'};
+  const named = ws.length <= 6 && D.places.find(p => !p.dir && p.name.length > 3 && q.includes(p.name.toLowerCase().split(' (')[0]));
+  if (named && /\b(open|hours|close|closing|time)\b/.test(q)) return named.hours ? {text: `${named.name}: ${named.hours}. As listed, so check before you head out.`, items: [named], intent: 'hours'}
+    : {text: `We have not checked the opening hours for ${named.name} yet.`, items: [named], unknown: true, intent: 'hours-unknown'};
+  return plan(q) || findEvents(q, ws) || findPlaces(q, ws) || findEvents(q, ws, true) || {unknown: true, intent: 'unknown',
+    text: ASK_LOG.url ? 'I do not have an answer for that yet. Your question has gone to the team so we can add it.' : 'I do not have an answer for that yet.'};
+}
+function logAsk(q, r) {
+  const rec = {q, intent: r.intent, known: !r.unknown && !r.need, n: (r.items || []).length, at: new Date().toISOString()};
+  const log = store.get('ttd-asklog', []); log.push(rec); store.set('ttd-asklog', log.slice(-200));
+  if (ASK_LOG.url && !r.need) { const f = new URLSearchParams(); f.set(ASK_LOG.q, q); f.set(ASK_LOG.intent, r.intent); f.set(ASK_LOG.known, rec.known ? 'yes' : 'no');
+    fetch(ASK_LOG.url, {method: 'POST', mode: 'no-cors', body: f}).catch(() => {}); }
+}
+function ask(q, retry) {
+  q = String(q).slice(0, 200).trim(); if (!q) return;
+  if (main.dataset.page !== 'ask') { askQueued = q; location.hash = '#/ask'; return; }
+  const r = answer(q);
+  if (!retry) chat.push({me: q});
+  chat.push(r.need ? {bot: 'Share your location and I will sort by distance.', loc: q}
+    : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown});
+  logAsk(q, r); store.set('ttd-chat', chat.slice(-30)); drawChat(true);
+}
+const byId = id => D.events.find(e => e.id === id) || D.places.find(p => p.id === id);
+function drawChat(scroll) {
+  const c = $('#chat'); if (!c) return;
+  c.innerHTML = chat.map(m => m.me ? `<div class="msg me">${esc(m.me)}</div>`
+    : `<div class="msg bot"><p>${esc(m.bot).replace(/\n/g, '<br>')}</p>${(m.ids || []).map(byId).filter(Boolean).map(mini).join('')}
+      ${m.loc ? `<button class="btn sm" data-askloc="${esc(m.loc)}">${ico.near}Use my location</button>` : ''}
+      ${m.more ? `<a class="more" href="${esc(m.more[0])}">${esc(m.more[1])}</a>` : ''}
+      ${m.note ? `<small>${esc(m.note)}</small>` : ''}
+      ${m.unknown ? `<small>${ASK_LOG.url ? '' : 'Tell us what you were looking for: message '}<a href="https://www.instagram.com/ttd.ttdi/" target="_blank" rel="noopener">@ttd.ttdi</a>${ASK_LOG.url ? ' can also help on Instagram.' : ' on Instagram and we will add it.'}</small>` : ''}</div>`).join('');
+  $('#asksugg').hidden = chat.length > 0; $('[data-askclear]').hidden = !chat.length;
+  if (scroll) { const last = c.querySelector('.msg.me:last-of-type') || c.lastElementChild; if (last) last.scrollIntoView({block: 'start', behavior: 'smooth'}); }
+}
+function askPage() {
+  return `<div class="wrap ask"><div class="page-head"><div class="kicker">Ask</div><h1>What do you feel like?</h1>
+    <p>Ask the way you would ask a neighbour. Answers come only from places and events in this guide.${ASK_LOG.url ? ' Questions are shared with the team, without your name, so we can improve it.' : ''}</p></div>
+    <div id="asksugg" class="sugg">${SUGG.map(t => `<button class="fchip" data-ask="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div id="chat" class="chat" aria-live="polite"></div>
+    <form class="askbar" data-askform><label class="skip" for="aq">Your question</label><input id="aq" type="text" placeholder="Ask about food, places or what's on" autocomplete="off" enterkeyhint="send" maxlength="200"><button class="btn" aria-label="Ask">Ask</button></form>
+    <button class="linkbtn" data-askclear hidden>Clear this chat</button>
+  </div>`;
+}
+function askReady() { drawChat(); if (askQueued) { const q = askQueued; askQueued = null; if (history.replaceState) history.replaceState(null, '', '#/ask'); base = '#/ask'; ask(q); } }
+
 /* ---------- detail sheets ---------- */
 const fact = (k, v, small) => v ? `<div><dt>${k}</dt><dd>${v}${small ? `<small>${small}</small>` : ''}</dd></div>` : '';
 function placeSheet(p) {
@@ -258,8 +394,9 @@ function placeSheet(p) {
       ${fact('Website', p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${esc(p.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''))}</a>` : '')}
       ${fact('Instagram', p.ig ? `<a href="https://www.instagram.com/${esc(p.ig)}/" target="_blank" rel="noopener">@${esc(p.ig)}</a>` : '')}
     </dl>
+    ${p.ll ? `<a class="piclink" href="${gmaps(p)}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${mapThumb(p.ll)}</a>` : ''}
+    ${goBtns(p)}
     <div class="actions">
-      <a class="btn" href="${mapsUrl(p)}" target="_blank" rel="noopener">${ico.pin}Directions</a>
       <button class="btn ghost" data-save="${p.id}" aria-pressed="${saved.has(p.id)}">${ico.heart}<span>${saved.has(p.id) ? 'Saved' : 'Save'}</span></button>
       <button class="btn ghost" data-share="${esc(p.name)}">${ico.share}Share</button>
     </div>
@@ -271,6 +408,7 @@ function eventSheet(e) {
   const when = e.type === 'recurring' ? esc(e.when) : e.start === e.end ? niceLong(e.start) + ' ' + e.start.slice(0,4) : esc(e.when);
   return `<button class="x" data-close aria-label="Close">${ico.x}</button>
     <div class="kicker">${TYPES[e.type]}${e.km ? ` · ${e.km} km from TTDI` : ' · In TTDI'}</div><h2 id="sheet-title">${esc(e.title)}</h2>
+    ${e.img || e.ll ? `<a class="piclink" href="${e.img ? esc(e.link) : gmaps(e)}" target="_blank" rel="noopener" aria-label="${e.img ? 'Open the event page' : 'Open in Google Maps'}">${pic(e)}</a>` : ''}
     ${e.confirmed ? `<span class="chip ok">Confirmed with the organiser's page${e.checked ? `, ${nice(e.checked)}` : ''}</span>` : `<div class="warnbox">Listed elsewhere but not yet confirmed with the organiser. Check the event page before you go.</div>`}
     <dl class="facts">
       ${fact('When', when, e.time && e.type !== 'recurring' ? esc(e.time) : '')}
@@ -278,9 +416,10 @@ function eventSheet(e) {
       ${fact('Price', e.price ? esc(e.price) : '')}
       ${fact('Note', e.who ? esc(e.who) : '')}
     </dl>
+    ${e.venue ? goBtns(e) : ''}
     ${e.details && e.details.length ? `<ul class="bul">${e.details.map(l => `<li>${esc(l).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">link</a>')}</li>`).join('')}</ul>` : ''}
     <div class="actions">
-      <a class="btn" href="${esc(e.link)}" target="_blank" rel="noopener">${ico.ext}${e.type === 'menu' ? 'Menu and booking' : 'Event page'}</a>
+      <a class="btn ghost" href="${esc(e.link)}" target="_blank" rel="noopener">${ico.ext}${e.type === 'menu' ? 'Menu and booking' : 'Event page'}</a>
       <button class="btn ghost" data-save="${e.id}" aria-pressed="${saved.has(e.id)}">${ico.heart}<span>${saved.has(e.id) ? 'Saved' : 'Save'}</span></button>
       ${e.start && e.type !== 'recurring' ? `<button class="btn ghost" data-ics="${e.id}">${ico.cal}Add to calendar</button>` : ''}
       <button class="btn ghost" data-share="${esc(e.title)}">${ico.share}Share</button>
@@ -308,26 +447,28 @@ function route() {
     panel.innerHTML = parts[0] === 'p' ? placeSheet(item) : eventSheet(item);
     if (sheet.hidden) lastFocus = document.activeElement;
     sheet.hidden = false; document.body.style.overflow = 'hidden'; panel.scrollTop = 0; $('.x', panel).focus({preventScroll: true});
-    document.title = `${item.name || item.title} · Things To Do – TTDI`;
+    document.title = `${item.name || item.title} · Things To Do`;
     return;
   }
   const wasOpen = !sheet.hidden;
   sheet.hidden = true; document.body.style.overflow = '';
-  const page = ['events', 'places', 'map', 'saved'].includes(parts[0]) ? parts[0] : 'home';
+  const page = ['events', 'places', 'map', 'saved', 'ask'].includes(parts[0]) ? parts[0] : 'home';
   if (q.get('t')) F.eType = q.get('t');
   if (q.get('g')) F.pGroup = q.get('g');
-  if (q.has('q')) F.q = q.get('q');
+  if (q.has('q') && page === 'places') F.q = q.get('q');
   base = h;
+  if (page === 'ask' && q.get('q')) askQueued = q.get('q');
   if (wasOpen && main.dataset.page === page) { if (page === 'saved') render(page); if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll: true}); return; }
-  render(page); window.scrollTo(0, 0);
+  render(page); if (page !== 'ask') window.scrollTo(0, 0);
 }
 function render(page) {
   if (map) { map.remove(); map = null; }
   main.dataset.page = page;
-  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage}[page]();
-  document.title = {home: 'Things To Do – TTDI', events: "What's on · Things To Do – TTDI", places: 'Places · Things To Do – TTDI', map: 'Map · Things To Do – TTDI', saved: 'Saved · Things To Do – TTDI'}[page];
+  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage, ask: askPage}[page]();
+  document.title = {home: 'Things To Do', events: "What's on · Things To Do", places: 'Places · Things To Do', map: 'Map · Things To Do', saved: 'Saved · Things To Do', ask: 'Ask · Things To Do'}[page];
   document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'places') $('#psort').value = F.pSort;
+  if (page === 'ask') askReady();
   if (page === 'map') { $('#mradius').value = String(F.mRadius); drawMap(); }
 }
 const closeSheet = () => { if (history.length > 1 && base !== location.hash) location.hash = base; else location.hash = '#/'; };
@@ -340,22 +481,27 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-close],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
   const d = t.dataset;
   if ('save' in d) { ev.preventDefault(); ev.stopPropagation(); saved.has(d.save) ? saved.delete(d.save) : saved.add(d.save); store.set('ttd-saved', [...saved]); refreshHearts(); toast(saved.has(d.save) ? 'Saved' : 'Removed'); }
   else if ('close' in d) closeSheet();
+  else if ('ask' in d) ask(d.ask);
+  else if ('askloc' in d) locate(() => ask(d.askloc, true));
+  else if ('askclear' in d) { chat.length = 0; store.set('ttd-chat', []); render('ask'); }
   else if ('etype' in d) { F.eType = d.etype; render('events'); }
   else if ('econf' in d) { F.eConfirmed = !F.eConfirmed; render('events'); }
   else if ('pgroup' in d) { F.pGroup = d.pgroup; render('places'); }
   else if ('mgroup' in d) { F.mGroup = d.mgroup; document.querySelectorAll('[data-mgroup]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mgroup === F.mGroup)); refreshNear(true); }
   else if ('near' in d) locate(() => { if (main.dataset.page === 'map') gotLocation(); else { F.pSort = 'near'; render('places'); } toast('Sorted by distance from you'); });
   else if ('ics' in d) ics(event(d.ics));
-  else if ('share' in d) { const data = {title: d.share, text: `${d.share} · Things To Do – TTDI`, url: location.href};
+  else if ('share' in d) { const data = {title: d.share, text: `${d.share} · Things To Do`, url: location.href};
     navigator.share ? navigator.share(data).catch(() => {}) : navigator.clipboard?.writeText(location.href).then(() => toast('Link copied')); }
 });
 document.addEventListener('submit', ev => { const f = ev.target.closest('form'); if (!f) return; ev.preventDefault();
-  if ('search' in f.dataset) { F.q = $('input', f).value; F.pGroup = 'all'; location.hash = '#/places'; } else $('input', f).blur(); });
+  if ('askhome' in f.dataset) { const v = $('input', f).value.trim(); location.hash = v ? '#/ask?q=' + encodeURIComponent(v) : '#/ask'; }
+  else if ('askform' in f.dataset) { const i = $('input', f), v = i.value.trim(); if (v) { i.value = ''; ask(v); } }
+  else if ('search' in f.dataset) { F.q = $('input', f).value; F.pGroup = 'all'; location.hash = '#/places'; } else $('input', f).blur(); });
 document.addEventListener('input', ev => { if (ev.target.id === 'pq') { F.q = ev.target.value; $('#plist').innerHTML = placeList(); }
   if (ev.target.id === 'mq') { F.mq = ev.target.value; refreshNear(true); } });
 document.addEventListener('change', ev => { if (ev.target.id === 'mradius') { F.mRadius = +ev.target.value; refreshNear(true); }
