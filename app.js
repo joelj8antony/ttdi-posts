@@ -1,4 +1,4 @@
-const BUILD = '20261224090716';
+const BUILD = '20261224132900';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -417,9 +417,9 @@ let PARK = {carparks: [], street: []};
 const streetRule = () => PARK.street.find(x => (x.areas || []).includes(AREA));
 const parkGo = c => `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`;
 const parkNear = (ll, n = 3, max = 0.7) => !ll ? [] : PARK.carparks.filter(c => c.lat && c.lon).map(c => ({c, k: km(ll, [c.lat, c.lon])})).filter(x => x.k <= max).sort((a, b) => a.k - b.k).slice(0, n);
-const parkRow = (c, k) => `<li><span class="pk">P</span><span class="pk-txt"><b>${esc(c.name)}</b><small>${esc(c.rate_text || 'Rate not listed yet. Check the board at the entrance.')}${c.rate_text && c.rate_date ? ` <i>(${esc(c.rate_date)})</i>` : ''}</small></span>
+const parkRow = (c, k) => `<li><span class="pk">P</span><span class="pk-txt"><b>${esc(c.name)}</b><small>${esc(c.rate_text || 'Rate not listed yet. Check the board at the entrance.')}${c.rate_text ? ` <i>(${c.rate_date ? esc(c.rate_date) + '; ' : ''}check before you go)</i>` : ''}${c.rate_text && /^https:/.test(c.rate_source || '') ? ` <a class="pk-src" href="${esc(c.rate_source)}" target="_blank" rel="noopener">Source</a>` : ''}</small></span>
   <a class="pk-go" href="${c.lat ? parkGo(c) : gmaps({name: c.name, address: AREAS[c.area][1]})}" target="_blank" rel="noopener" aria-label="Directions to ${esc(c.name)}">${k != null ? kmTxt(k) : 'Map'}</a></li>`;
-const streetBox = () => { const r = streetRule(); return r ? `<p class="pk-street"><b>Street bays (${esc(r.council)}):</b> ${esc(r.rate_text)}${r.hours_text ? ' ' + esc(r.hours_text) : ''}${r.how_to_pay ? ' Pay with ' + esc(r.how_to_pay) + '.' : ''}</p>` : ''; };
+const streetBox = () => { const r = streetRule(); return r ? `<p class="pk-street"><b>Street bays (${esc(r.council)}):</b> ${esc(r.rate_text)}${r.hours_text ? ' ' + esc(r.hours_text) : ''}${r.how_to_pay ? ' Pay with ' + esc(r.how_to_pay) + '.' : ''}${/^https:/.test(r.source || '') ? ` <a class="pk-src" href="${esc(r.source)}" target="_blank" rel="noopener">Source</a>${r.source_date ? ` <i>(${esc(r.source_date)})</i>` : ''}` : ''}</p>` : ''; };
 function parkBox(x) {
   if (!PARK.carparks.length && !PARK.street.length) return '';
   const near = parkNear(x.ll), any = PARK.carparks.some(c => c.area === AREA);
