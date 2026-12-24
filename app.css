@@ -325,3 +325,4 @@ body.mapfull .fab{display:none}
 .earn{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:#fff}.earn li{display:flex;gap:12px;align-items:baseline;padding:11px 14px;border-top:1px solid var(--line)}.earn li:first-child{border-top:0}
 .earn b{min-width:38px;color:#6E2B26}.earn small{color:var(--muted);margin-left:4px}.btn.done{opacity:.7;pointer-events:none}
 @media(min-width:900px){.hbtn{position:static;order:5;margin-left:8px}.hbtn.bell{order:4;position:relative}}
+.pushbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:4px 0 18px}.pushbox b{display:block;margin-bottom:6px}.pushbox p{margin:0 0 12px;color:var(--muted)}.pushbox p:last-child{margin:0}

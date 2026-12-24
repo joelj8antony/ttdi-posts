@@ -1,4 +1,4 @@
-const BUILD = '20261224021450';
+const BUILD = '20261224035649';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -222,9 +222,44 @@ function findNews() {
 const soonSaved = () => { const t1 = addDays(TODAY, 1); return ALL.events.filter(e => saved.has(e.id) && live(e) && e.type !== 'recurring' && e.start <= t1); };
 const freshEvents = () => store.get('ttd-fresh', []).map(event).filter(e => e && live(e));
 function drawBell() { const n = freshEvents().length + soonSaved().length, el = $('#belln'); if (el) { el.textContent = n; el.hidden = !n; } }
+/* ---------- phone notifications ---------- */
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const key64 = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const post = (path, body) => fetch(AI_URL + path, {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify(body)}).then(r => r.ok);
+function pushCard() {
+  const on = store.get('ttd-push', false) && canPush && Notification.permission === 'granted';
+  let body;
+  if (on) body = `<p>Notifications are on. At most one a day: new events, and a weekend round-up on Fridays.</p><button class="btn ghost" data-pushoff>Turn off</button>`;
+  else if (isIOS && !installed()) body = `<p>On iPhone, notifications work once the guide is on your Home Screen. Tap the Share button, choose "Add to Home Screen", open it from there, then come back to this page.</p>`;
+  else if (!canPush) body = `<p>This browser does not support notifications. The bell on this page still shows what is new.</p>`;
+  else if (Notification.permission === 'denied') body = `<p>Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.</p>`;
+  else body = `<p>Get a short alert when new events are added, and a weekend round-up on Fridays. At most one a day. No account needed.</p><button class="btn" data-pushon>${ico.bell || ''}Turn on notifications</button>`;
+  return `<div class="pushbox" id="pushbox"><b>Notifications on this phone</b>${body}</div>`;
+}
+const redrawPush = () => { const el = $('#pushbox'); if (el) el.outerHTML = pushCard(); };
+async function pushOn() {
+  try {
+    const j = await fetch(AI_URL + '/vapid').then(r => r.json()).catch(() => ({}));
+    if (!j.key) return toast('Notifications are not switched on yet. Try again later.');
+    if (await Notification.requestPermission() !== 'granted') return redrawPush();
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe().catch(() => {});
+    const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key64(j.key)});
+    if (!await post('/subscribe', {endpoint: sub.endpoint})) { await sub.unsubscribe().catch(() => {}); return toast('Could not turn notifications on. Try again later.'); }
+    store.set('ttd-push', true); toast('Notifications are on'); redrawPush();
+  } catch { toast('Could not turn notifications on on this device'); }
+}
+async function pushOff() {
+  try { const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await post('/unsubscribe', {endpoint: sub.endpoint}).catch(() => {}); await sub.unsubscribe(); } } catch {}
+  store.set('ttd-push', false); toast('Notifications are off'); redrawPush();
+}
 function newsPage() {
   const f = freshEvents(), s = soonSaved();
   const html = `<div class="wrap"><div class="page-head"><div class="kicker">What's new</div><h1>Since you last looked</h1><p>New events added to the guide, and saved events that are about to start.</p></div>
+    ${pushCard()}
     ${s.length ? `<div class="day">Starting today or tomorrow, from your saved list</div><div class="grid">${s.map(eventCard).join('')}</div>` : ''}
     ${f.length ? `<div class="day">New in the guide</div><div class="grid">${f.map(eventCard).join('')}</div>` : ''}
     ${f.length + s.length ? '' : `<div class="empty"><h3>You are up to date</h3><p>New events show here the next time you open the guide. Save an event and we will remind you here the day before.</p><p style="margin-top:18px"><a class="btn" href="#/events">See what's on</a></p></div>`}
@@ -672,12 +707,14 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-checkin],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-area],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-checkin],[data-pushon],[data-pushoff],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-area],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
   if (t.classList.contains('mini')) { closeChat(); return; }
   const d = t.dataset;
   if ('save' in d) { ev.preventDefault(); ev.stopPropagation(); saved.has(d.save) ? saved.delete(d.save) : saved.add(d.save); store.set('ttd-saved', [...saved]); refreshHearts(); toast(saved.has(d.save) ? 'Saved' : 'Removed'); if (saved.has(d.save)) earn('save', d.save); drawBell(); }
   else if ('checkin' in d) checkIn(d.checkin);
+  else if ('pushon' in d) pushOn();
+  else if ('pushoff' in d) pushOff();
   else if ('close' in d) closeSheet();
   else if ('ask' in d) ask(d.ask);
   else if ('askloc' in d) locate(() => ask(d.askloc, true));
