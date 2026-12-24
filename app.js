@@ -1,4 +1,4 @@
-const BUILD = '20261224065254';
+const BUILD = '20261224090518';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -574,7 +574,8 @@ function findEvents(q, ws, force) {
   if (kids) list = list.filter(e => /kid|child|famil|santa|all ages/i.test(e.title + ' ' + (e.who || '') + ' ' + (e.details || []).join(' ')));
   if (toks.length) { const m = list.filter(e => toks.some(t => (e.title + ' ' + e.venue + ' ' + (e.details || []).join(' ')).toLowerCase().includes(t))); if (m.length) list = m; else if (!timey) return null; }
   if (!list.length) return timey ? {text: `We have nothing listed ${free ? 'that is free ' : ''}${kids ? 'for children ' : ''}${win[2]}. Try the full list.`, more: ['#/events', "All of what's on"], intent: 'events-none'} : null;
-  list.sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || (a.start || '').localeCompare(b.start || ''));
+  const oneDay = win[0] === win[1], rank = e => !oneDay ? 0 : e.start === win[0] && e.end === win[0] ? 0 : e.type === 'recurring' ? 1 : e.type === 'menu' ? 3 : 2; // asked about one day: events dated that day first, long-running menus last
+  list.sort((a, b) => rank(a) - rank(b) || (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || (a.start || '').localeCompare(b.start || ''));
   return {text: `${free ? 'Free' : kids ? 'For the children' : 'On'} ${win[2]}${isHome() ? ', nearest to TTDI first' : ` in ${AREAS[AREA][0]}`}:`, items: list.slice(0, 5), more: list.length > 5 ? ['#/events', `See all ${list.length}`] : null, intent: 'events'};
 }
 function plan(q) {
