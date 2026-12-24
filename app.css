@@ -317,3 +317,11 @@ body.mapfull .fab{display:none}
 .hero .areas .fchip[aria-pressed=true]{background:var(--ivory);border-color:var(--ivory);color:var(--green)}
 .area-note{margin-top:18px}
 .tile.street{background:#C8501E}
+.top{position:sticky}.hbtn{position:absolute;top:10px;height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:20px;color:var(--green);text-decoration:none;font:600 14px/1 var(--sans,inherit)}
+.hbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.hbtn.bell{left:10px}.hbtn.bell b{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#6E2B26;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.hbtn.pts{right:10px;padding:0 12px 0 9px;background:#F3EEE3;border:1px solid var(--line)}.hbtn.pts svg{width:18px;height:18px;color:#B89466;fill:#B89466}
+.lvl{background:#1E3A2F;color:#F3EEE3;border-radius:16px;padding:18px 18px 16px;margin:4px 0 8px}.lvl b{font:400 26px/1.1 "Libre Caslon Display",serif}.lvl .bar{height:8px;border-radius:4px;background:rgba(243,238,227,.2);margin:12px 0 8px;overflow:hidden}.lvl .bar i{display:block;height:100%;background:#B89466;border-radius:4px}.lvl small{opacity:.85}
+.earn{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:#fff}.earn li{display:flex;gap:12px;align-items:baseline;padding:11px 14px;border-top:1px solid var(--line)}.earn li:first-child{border-top:0}
+.earn b{min-width:38px;color:#6E2B26}.earn small{color:var(--muted);margin-left:4px}.btn.done{opacity:.7;pointer-events:none}
+@media(min-width:900px){.hbtn{position:static;order:5;margin-left:8px}.hbtn.bell{order:4;position:relative}}

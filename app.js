@@ -1,4 +1,4 @@
-const BUILD = '20261223104925';
+const BUILD = '20261224020920';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
@@ -183,6 +183,70 @@ const footer = () => `<footer class="footer"><div class="wrap">
 
 /* ---------- pages ---------- */
 const SUGG = ['Best nasi lemak near me', 'Plan a date under RM100', "What's on tonight?", 'Something free this weekend', 'Where to take the kids', 'Quiet cafe to work from'];
+/* ---------- points and what's new (kept on this device only) ---------- */
+const RULES = {open: [5, 'Opened the guide today', 1], save: [2, 'Saved something', 10], ask: [1, 'Asked the guide', 5], share: [3, 'Shared a place or event', 3], feedback: [10, 'Sent feedback', 1], visit: [20, 'Checked in at a place', 10]};
+const LEVELS = [[0, 'Newcomer'], [50, 'Regular'], [150, 'Local'], [400, 'Insider'], [1000, 'Neighbourhood legend']];
+const PT = Object.assign({total: 0, log: [], once: {}, visits: {}}, store.get('ttd-pts', {}));
+const level = () => { const i = LEVELS.findLastIndex(l => PT.total >= l[0]); return {name: LEVELS[i][1], from: LEVELS[i][0], next: LEVELS[i + 1]}; };
+const drawPts = () => { const el = $('#ptsn'); if (el) el.textContent = PT.total; };
+// earn(kind, id): id makes it once-only for that item; each kind also has a daily cap
+function earn(kind, id, label) {
+  const [pts, text, cap] = RULES[kind], day = klToday(), key = id ? kind + ':' + id + (kind === 'visit' ? ':' + day : '') : null;
+  if (key && PT.once[key]) return 0;
+  if (PT.log.filter(l => l.k === kind && l.d === day).length >= cap) return 0;
+  if (key) PT.once[key] = 1;
+  const before = level().name;
+  PT.total += pts; PT.log.unshift({k: kind, d: day, p: pts, t: label || text}); PT.log = PT.log.slice(0, 60);
+  store.set('ttd-pts', PT); drawPts();
+  const now = level().name;
+  setTimeout(() => toast(now !== before ? `+${pts} points. You are now a ${now}.` : `+${pts} points`), kind === 'open' ? 900 : 0);
+  return pts;
+}
+function checkIn(id) {
+  const p = place(id); if (!p || !p.ll) return;
+  locate(() => { const d = km(here, p.ll);
+    if (d > 0.2) return toast(`Check in when you are at ${shopName(p)}. You are about ${kmTxt(d)} away.`);
+    if (PT.once['visit:' + id + ':' + klToday()]) return toast('Already checked in here today');
+    if (!earn('visit', id, 'Checked in at ' + shopName(p))) return toast('That is the most check-ins for one day');
+    PT.visits[id] = klToday(); store.set('ttd-pts', PT); if (!sheet.hidden) panel.innerHTML = placeSheet(p); });
+}
+// what's new: events that were not in the guide the last time this device looked
+let NEWS = [];
+function findNews() {
+  const seen = store.get('ttd-seen', null), ids = ALL.events.filter(live).map(e => e.id);
+  if (!seen) { store.set('ttd-seen', ids); return; }
+  const fresh = store.get('ttd-fresh', []).concat(ids.filter(i => !seen.includes(i)));
+  store.set('ttd-seen', ids); store.set('ttd-fresh', [...new Set(fresh)].slice(-40));
+  drawBell();
+}
+const soonSaved = () => { const t1 = addDays(TODAY, 1); return ALL.events.filter(e => saved.has(e.id) && live(e) && e.type !== 'recurring' && e.start <= t1); };
+const freshEvents = () => store.get('ttd-fresh', []).map(event).filter(e => e && live(e));
+function drawBell() { const n = freshEvents().length + soonSaved().length, el = $('#belln'); if (el) { el.textContent = n; el.hidden = !n; } }
+function newsPage() {
+  const f = freshEvents(), s = soonSaved();
+  const html = `<div class="wrap"><div class="page-head"><div class="kicker">What's new</div><h1>Since you last looked</h1><p>New events added to the guide, and saved events that are about to start.</p></div>
+    ${s.length ? `<div class="day">Starting today or tomorrow, from your saved list</div><div class="grid">${s.map(eventCard).join('')}</div>` : ''}
+    ${f.length ? `<div class="day">New in the guide</div><div class="grid">${f.map(eventCard).join('')}</div>` : ''}
+    ${f.length + s.length ? '' : `<div class="empty"><h3>You are up to date</h3><p>New events show here the next time you open the guide. Save an event and we will remind you here the day before.</p><p style="margin-top:18px"><a class="btn" href="#/events">See what's on</a></p></div>`}
+  </div>${footer()}`;
+  setTimeout(() => { store.set('ttd-fresh', []); drawBell(); }, 1500);
+  return html;
+}
+function mePage() {
+  const lv = level(), span = lv.next ? lv.next[0] - lv.from : 1, pct = lv.next ? Math.round((PT.total - lv.from) / span * 100) : 100;
+  const vis = Object.keys(PT.visits).map(place).filter(Boolean);
+  return `<div class="wrap"><div class="page-head"><div class="kicker">Your points</div><h1>${PT.total} point${PT.total === 1 ? '' : 's'}</h1></div>
+    <div class="lvl"><b>${lv.name}</b><div class="bar"><i style="width:${pct}%"></i></div><small>${lv.next ? `${lv.next[0] - PT.total} more to reach ${lv.next[1]}` : 'Top level reached'}</small></div>
+    <div class="day">How to earn</div>
+    <ul class="earn">${Object.values(RULES).map(([p, t, c]) => `<li><b>+${p}</b><span>${t}${c > 1 ? ` <small>up to ${c} a day</small>` : ' <small>once a day</small>'}</span></li>`).join('')}</ul>
+    <p class="note">To check in, open a place while you are there and tap "Check in". It uses your location once and nothing is sent to us.</p>
+    <div class="day">Rewards</div>
+    <div class="warnbox">Rewards are not open yet. We are speaking to local shops first, and we will only list a reward here once the shop has agreed to it. Keep collecting: your points stay on this device.</div>
+    ${vis.length ? `<div class="day">Places you have checked in at</div><div class="grid">${vis.map(placeCard).join('')}</div>` : ''}
+    ${PT.log.length ? `<div class="day">Recent activity</div><ul class="earn log">${PT.log.slice(0, 12).map(l => `<li><b>+${l.p}</b><span>${esc(l.t)} <small>${nice(l.d)}</small></span></li>`).join('')}</ul>` : ''}
+    <p class="note">Points are saved on this device only. No account, no personal details. Clearing your browser data clears them.</p>
+  </div>${footer()}`;
+}
 function home() {
   const ev = D.events.filter(live), wk = addDays(TODAY, 7);
   const soon = ev.filter(e => e.type !== 'recurring' && e.start <= wk && e.type !== 'menu').sort((a, b) => (a.km || 0) - (b.km || 0) || (b.confirmed ? 1 : 0) - (a.confirmed ? 1 : 0) || a.start.localeCompare(b.start));
@@ -465,6 +529,7 @@ function ask(q, retry) {
     : {bot: r.text, ids: (r.items || []).map(x => x.id), more: r.more, note: r.note, unknown: r.unknown};
   chat.push(m);
   if (AI_URL && !r.need && !r.plain && r.intent !== 'help') { m.wait = 1; aiReply(q, r, m); }
+  if (!retry && !r.need) earn('ask');
   logAsk(q, r); store.set('ttd-chat', chat.slice(-30).map(x => x.wait ? {...x, wait: undefined} : x)); drawChat(true);
 }
 const byId = id => event(id) || place(id);
@@ -491,7 +556,7 @@ function sendFeedback(f) {
   const t = $('textarea', f).value.trim(), c = $('#fbc', f).value.trim(), b = $('button', f); if (!t) return;
   b.disabled = true; b.textContent = 'Sending…';
   send('App feedback', {feedback: t, contact: c || 'not given', page: location.href, screen: innerWidth < 900 ? 'phone' : 'desktop', when: new Date().toISOString()}).then(ok => {
-    if (ok) f.innerHTML = '<p class="fb-done">Thank you. Your feedback has gone to the team.</p>';
+    if (ok) f.innerHTML = '<p class="fb-done">Thank you. Your feedback has gone to the team.</p>'; if (ok) earn('feedback');
     else { b.disabled = false; b.textContent = 'Send feedback'; toast('That did not send. Please try again, or message @ttd.ttdi on Instagram.'); } });
 }
 const feedback = () => `<section class="sec"><div class="wrap"><div class="fbbox"><div class="kicker">Feedback</div><h2>What should we fix or add?</h2>
@@ -521,6 +586,7 @@ function placeSheet(p) {
     ${goBtns(p)}
     <div class="actions">
       ${p.menu ? `<a class="btn" href="${esc(p.menu)}" target="_blank" rel="noopener">${ico.ext}See the menu</a>` : ''}
+      ${p.ll ? (PT.visits[p.id] === klToday() ? `<span class="btn ghost done">Checked in today</span>` : `<button class="btn ghost" data-checkin="${p.id}">${ico.near}Check in +20</button>`) : ''}
       <button class="btn ghost" data-save="${p.id}" aria-pressed="${saved.has(p.id)}">${ico.heart}<span>${saved.has(p.id) ? 'Saved' : 'Save'}</span></button>
       <button class="btn ghost" data-share="${esc(p.name)}">${ico.share}Share</button>
     </div>
@@ -577,21 +643,21 @@ function route() {
   }
   const wasOpen = !sheet.hidden;
   sheet.hidden = true; document.body.style.overflow = '';
-  const page = ['events', 'places', 'map', 'saved'].includes(parts[0]) ? parts[0] : 'home';
+  const page = ['events', 'places', 'map', 'saved', 'news', 'me'].includes(parts[0]) ? parts[0] : 'home';
   if (q.get('a') && AREAS[q.get('a')] && q.get('a') !== AREA) { setArea(q.get('a')); F.pGroup = 'all'; }
   if (q.get('t')) F.eType = q.get('t');
   if (q.get('g')) F.pGroup = q.get('g');
   if (q.has('q') && page === 'places') F.q = q.get('q');
   base = h;
   if (parts[0] === 'ask') { history.replaceState(null, '', '#/'); const aq = q.get('q'); setTimeout(() => aq ? ask(aq) : openChat(), 0); }
-  if (wasOpen && main.dataset.page === page) { if (page === 'saved') render(page); if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll: true}); return; }
+  if (wasOpen && main.dataset.page === page) { if (page === 'saved' || page === 'me') render(page); if (lastFocus && lastFocus.isConnected) lastFocus.focus({preventScroll: true}); return; }
   render(page); window.scrollTo(0, 0);
 }
 function render(page) {
   if (map) { map.remove(); map = null; }
   main.dataset.page = page;
-  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage}[page]();
-  document.title = {home: 'Things To Do', events: "What's on · Things To Do", places: 'Places · Things To Do', map: 'Map · Things To Do', saved: 'Saved · Things To Do', ask: 'Ask · Things To Do'}[page];
+  main.innerHTML = {home, events: eventsPage, places: placesPage, map: mapPage, saved: savedPage, news: newsPage, me: mePage}[page]();
+  document.title = {home: 'Things To Do', events: "What's on · Things To Do", places: 'Places · Things To Do', map: 'Map · Things To Do', saved: 'Saved · Things To Do', news: "What's new · Things To Do", me: 'Your points · Things To Do', ask: 'Ask · Things To Do'}[page];
   document.querySelectorAll('.nav a').forEach(a => a.dataset.tab === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'places') $('#psort').value = F.pSort;
   if (page === 'map') { $('#mradius').value = String(F.mRadius); drawMap(); }
@@ -606,11 +672,12 @@ function locate(then) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-save],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-area],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
+  const t = ev.target.closest('[data-save],[data-checkin],[data-close],[data-ask],[data-askloc],[data-askclear],[data-chatopen],[data-chatclose],[data-mic],[data-mapfull],.mini,[data-area],[data-etype],[data-econf],[data-pgroup],[data-mgroup],[data-near],[data-share],[data-ics]');
   if (!t) return;
   if (t.classList.contains('mini')) { closeChat(); return; }
   const d = t.dataset;
-  if ('save' in d) { ev.preventDefault(); ev.stopPropagation(); saved.has(d.save) ? saved.delete(d.save) : saved.add(d.save); store.set('ttd-saved', [...saved]); refreshHearts(); toast(saved.has(d.save) ? 'Saved' : 'Removed'); }
+  if ('save' in d) { ev.preventDefault(); ev.stopPropagation(); saved.has(d.save) ? saved.delete(d.save) : saved.add(d.save); store.set('ttd-saved', [...saved]); refreshHearts(); toast(saved.has(d.save) ? 'Saved' : 'Removed'); if (saved.has(d.save)) earn('save', d.save); drawBell(); }
+  else if ('checkin' in d) checkIn(d.checkin);
   else if ('close' in d) closeSheet();
   else if ('ask' in d) ask(d.ask);
   else if ('askloc' in d) locate(() => ask(d.askloc, true));
@@ -627,7 +694,7 @@ document.addEventListener('click', ev => {
   else if ('near' in d) locate(() => { if (main.dataset.page === 'map') gotLocation(); else { F.pSort = 'near'; render('places'); } toast('Sorted by distance from you'); });
   else if ('ics' in d) ics(event(d.ics));
   else if ('share' in d) { const data = {title: d.share, text: `${d.share} · Things To Do`, url: location.href};
-    navigator.share ? navigator.share(data).catch(() => {}) : navigator.clipboard?.writeText(location.href).then(() => toast('Link copied')); }
+    navigator.share ? navigator.share(data).then(() => earn('share')).catch(() => {}) : navigator.clipboard?.writeText(location.href).then(() => { toast('Link copied'); earn('share'); }); }
 });
 document.addEventListener('submit', ev => { const f = ev.target.closest('form'); if (!f) return; ev.preventDefault();
   if ('askhome' in f.dataset) { const i = $('input', f), v = i.value.trim(); i.value = ''; i.blur(); v ? ask(v) : openChat(); }
@@ -659,7 +726,7 @@ Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => r.json()), fetch(
   .then(([d, dir, ar, lg]) => { const x = ar || {places: [], events: [], also: {}};
     ALL = {...d, checked: d.places.length, also: x.also || {}, places: d.places.concat(dir, x.places), events: d.events.concat(x.events)};
     for (const p of ALL.places) { const l = lg[p.id]; if (l) for (const k in l) if (!p[k]) p[k] = l[k]; }
-    setArea(ar ? store.get('ttd-area', 'ttdi') : 'ttdi'); route(); silentLocate(); })
+    setArea(ar ? store.get('ttd-area', 'ttdi') : 'ttdi'); route(); silentLocate(); drawPts(); findNews(); drawBell(); earn('open'); })
   .catch(() => { main.innerHTML = '<div class="empty"><h3>The guide could not load</h3><p>Check your connection and refresh.</p></div>'; });
 })();
 

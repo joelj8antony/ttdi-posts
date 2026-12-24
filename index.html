@@ -15,11 +15,13 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="preload" href="assets/LibreCaslonDisplay-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/LibreFranklin-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=20261223104925">
+<link rel="stylesheet" href="app.css?v=20261224020920">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
+  <a class="hbtn bell" href="#/news" aria-label="What's new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><b id="belln" hidden>0</b></a>
+  <a class="hbtn pts" href="#/me" aria-label="Your points"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg><span id="ptsn">0</span></a>
   <a class="brand" href="#/" aria-label="Things To Do, home"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 45S9 31.5 9 20a15 15 0 0 1 30 0c0 11.5-15 25-15 25z" fill="currentColor"/><path d="m17 20.5 5 5 9.5-10" fill="none" stroke="var(--mark-tick,#F3EEE3)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wordmark">Things to do<i>.</i></span></a>
   <nav class="nav" aria-label="Main">
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z"/></svg><span>Today</span></a>
@@ -47,6 +49,6 @@
 </section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:24px">This guide needs JavaScript to show places and events.</p></noscript>
-<script src="app.js?v=20261223104925" defer></script>
+<script src="app.js?v=20261224020920" defer></script>
 </body>
 </html>
