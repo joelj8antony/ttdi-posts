@@ -1,4 +1,4 @@
-const BUILD = '20261229063103';
+const BUILD = '20261230041203';
 /* Things To Do. Static app: data.json is built from the team sheet by build/build_data.py */
 (() => {
 'use strict';
